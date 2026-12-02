@@ -20,7 +20,7 @@ import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
 /**
  * Opens the modal dialogs of the application. Every dialog is defined by its own FXML file whose root is the
@@ -170,7 +170,7 @@ public final class Dialogs {
      */
     public static Optional<String> promptName(Window owner, String title, String subtitle, String fieldLabel,
                                               String initialValue, String confirmText,
-                                              Function<String, String> validator) {
+                                              UnaryOperator<String> validator) {
         NameDialogController controller = open(owner, "name-dialog.fxml", (NameDialogController c) ->
                 c.configure(title, subtitle, fieldLabel, initialValue, confirmText, validator));
         return controller.isConfirmed() ? Optional.of(controller.getValue()) : Optional.empty();

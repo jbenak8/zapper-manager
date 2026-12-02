@@ -64,6 +64,14 @@ import java.util.prefs.Preferences;
 public class MainController {
 
     private static final String PREF_LAST_FOLDER = "lastFolder";
+    /** Identifiers of the buttons of the "unsaved changes" questions. */
+    private static final String CHOICE_CANCEL = "cancel";
+    private static final String CHOICE_DISCARD = "discard";
+    private static final String CHOICE_SAVE = "save";
+    private static final String STYLE_OUTLINE = "btn-outline";
+    private static final String STYLE_PRIMARY = "btn-primary";
+    /** Beginning of the messages about a file. */
+    private static final String FILE = "Soubor ";
 
     @FXML
     private BorderPane root;
@@ -312,8 +320,8 @@ public class MainController {
         }
         int files = workspace.getDocuments().size();
         fileCountLabel.setText(Formats.count(files));
-        summaryLabel.setText(files == 0 ? "" : Formats.plural(files, "soubor", "soubory", "souborů") + "  •  "
-                + Formats.plural(groups, "skupina", "skupiny", "skupin") + "  •  "
+        summaryLabel.setText(files == 0 ? "" : Formats.plural(files, "soubor", "soubory", "souborů") + Formats.SEPARATOR
+                + Formats.plural(groups, "skupina", "skupiny", "skupin") + Formats.SEPARATOR
                 + Formats.plural(items, "položka", "položky", "položek"));
     }
 
@@ -339,7 +347,7 @@ public class MainController {
      */
     private void navigateTo(FrequencyDocument document, int groupIndex, int itemIndex) {
         if (workspace.indexOf(document) < 0) {
-            setStatus("Soubor " + document.getName() + " už není otevřen.");
+            setStatus(FILE + document.getName() + " už není otevřen.");
             return;
         }
         selectDocument(document);
@@ -546,7 +554,7 @@ public class MainController {
             Optional<FrequencyDocument> opened = workspace.findByPath(target);
             if (opened.isPresent() && opened.get() != document) {
                 Dialogs.inform(stage, Dialogs.Kind.WARNING, "Soubor je právě otevřen",
-                        "Soubor " + target.getFileName() + " je načten v seznamu jako jiný dokument. "
+                        FILE + target.getFileName() + " je načten v seznamu jako jiný dokument. "
                                 + "Zvolte jiný název, nebo jej nejprve zavřete.");
                 return false;
             }
@@ -586,49 +594,7 @@ public class MainController {
         return file != null ? file.toPath() : null;
     }
 
-    // ------------------------------------------------------------------------------------- closing, reloading
-
-    private void closeDocument(FrequencyDocument document) {
-        if (document.isDirty()) {
-            String choice = Dialogs.choose(stage, Dialogs.Kind.WARNING, "Uložit změny?",
-                    "Soubor " + document.getName() + " obsahuje neuložené změny.", null, List.of(
-                            new Dialogs.Choice("cancel", "Zrušit", "btn-outline"),
-                            new Dialogs.Choice("discard", "Zavřít bez uložení", "btn-outline"),
-                            new Dialogs.Choice("save", "Uložit a zavřít", "btn-primary")));
-            if (choice == null || "cancel".equals(choice) || ("save".equals(choice) && !save(document, false))) {
-                return;
-            }
-        }
-        workspace.close(document);
-        setStatus("Zavřeno: " + document.getName());
-    }
-
-    private void reloadDocument(FrequencyDocument document) {
-        if (document.getPath() == null) {
-            return;
-        }
-        if (document.isDirty() && !Dialogs.confirm(stage, Dialogs.Kind.WARNING, "Zahodit změny?",
-                "Soubor " + document.getName() + " se znovu načte z disku a neuložené změny budou ztraceny.",
-                "Znovu načíst")) {
-            return;
-        }
-        FrequencyDocument fresh;
-        try {
-            fresh = DocumentReader.read(document.getPath());
-        } catch (IOException | RuntimeException e) {
-            Dialogs.inform(stage, Dialogs.Kind.DANGER, "Soubor se nepodařilo načíst",
-                    document.getPath() + "\n" + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
-            return;
-        }
-        boolean wasTarget = workspace.getTargetCatalog() == document;
-        int index = workspace.indexOf(document);
-        workspace.getDocuments().set(index, fresh);
-        if (wasTarget) {
-            workspace.setTargetCatalog(fresh instanceof EtdflDocument etdfl ? etdfl : null);
-        }
-        selectDocument(fresh);
-        setStatus("Znovu načteno: " + fresh.getName());
-    }
+    // ------------------------------------------------------------------------------ closing the application
 
     /**
      * Asks what to do with unsaved changes before the application is closed.
@@ -647,13 +613,13 @@ public class MainController {
         }
         String choice = Dialogs.choose(stage, Dialogs.Kind.WARNING, "Uložit změny před ukončením?",
                 "Tyto soubory obsahují neuložené změny:", names, List.of(
-                        new Dialogs.Choice("cancel", "Zrušit", "btn-outline"),
-                        new Dialogs.Choice("discard", "Ukončit bez uložení", "btn-outline"),
-                        new Dialogs.Choice("save", "Uložit vše a ukončit", "btn-primary")));
-        if ("save".equals(choice)) {
+                        new Dialogs.Choice(CHOICE_CANCEL, "Zrušit", STYLE_OUTLINE),
+                        new Dialogs.Choice(CHOICE_DISCARD, "Ukončit bez uložení", STYLE_OUTLINE),
+                        new Dialogs.Choice(CHOICE_SAVE, "Uložit vše a ukončit", STYLE_PRIMARY)));
+        if (CHOICE_SAVE.equals(choice)) {
             return saveAll();
         }
-        return "discard".equals(choice);
+        return CHOICE_DISCARD.equals(choice);
     }
 
     // ----------------------------------------------------------------------------------------- file list cells
@@ -718,6 +684,50 @@ public class MainController {
             });
         }
 
+        private void closeDocument(FrequencyDocument document) {
+            if (document.isDirty()) {
+                String choice = Dialogs.choose(stage, Dialogs.Kind.WARNING, "Uložit změny?",
+                        FILE + document.getName() + " obsahuje neuložené změny.", null, List.of(
+                                new Dialogs.Choice(CHOICE_CANCEL, "Zrušit", STYLE_OUTLINE),
+                                new Dialogs.Choice(CHOICE_DISCARD, "Zavřít bez uložení", STYLE_OUTLINE),
+                                new Dialogs.Choice(CHOICE_SAVE, "Uložit a zavřít", STYLE_PRIMARY)));
+                boolean keepOpen = choice == null || CHOICE_CANCEL.equals(choice)
+                        || (CHOICE_SAVE.equals(choice) && !save(document, false));
+                if (keepOpen) {
+                    return;
+                }
+            }
+            workspace.close(document);
+            setStatus("Zavřeno: " + document.getName());
+        }
+
+        private void reloadDocument(FrequencyDocument document) {
+            if (document.getPath() == null) {
+                return;
+            }
+            if (document.isDirty() && !Dialogs.confirm(stage, Dialogs.Kind.WARNING, "Zahodit změny?",
+                    FILE + document.getName() + " se znovu načte z disku a neuložené změny budou ztraceny.",
+                    "Znovu načíst")) {
+                return;
+            }
+            FrequencyDocument fresh;
+            try {
+                fresh = DocumentReader.read(document.getPath());
+            } catch (IOException | RuntimeException e) {
+                Dialogs.inform(stage, Dialogs.Kind.DANGER, "Soubor se nepodařilo načíst",
+                        document.getPath() + "\n" + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
+                return;
+            }
+            boolean wasTarget = workspace.getTargetCatalog() == document;
+            int index = workspace.indexOf(document);
+            workspace.getDocuments().set(index, fresh);
+            if (wasTarget) {
+                workspace.setTargetCatalog(fresh instanceof EtdflDocument etdfl ? etdfl : null);
+            }
+            selectDocument(fresh);
+            setStatus("Znovu načteno: " + fresh.getName());
+        }
+
         @Override
         protected void updateItem(FrequencyDocument document, boolean empty) {
             super.updateItem(document, empty);
@@ -733,9 +743,9 @@ public class MainController {
             avatar.getStyleClass().add(etdfl ? "avatar-etdfl" : "avatar-cafl");
             name.setText(document.getName());
             subtitle.setText(etdfl
-                    ? Formats.plural(document.getGroupCount(), "skupina", "skupiny", "skupin") + "  •  "
+                    ? Formats.plural(document.getGroupCount(), "skupina", "skupiny", "skupin") + Formats.SEPARATOR
                     + Formats.plural(document.getItemCount(), "položka", "položky", "položek")
-                    : Formats.plural(document.getGroupCount(), "program", "programy", "programů") + "  •  "
+                    : Formats.plural(document.getGroupCount(), "program", "programy", "programů") + Formats.SEPARATOR
                     + Formats.plural(document.getItemCount(), "podprogram", "podprogramy", "podprogramů"));
             show(targetMark, workspace.getTargetCatalog() == document);
             show(warningMark, !document.getWarnings().isEmpty());

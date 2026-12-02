@@ -35,52 +35,73 @@ public final class DocumentLoader {
      * Unrecognised files inside of folders are skipped silently, unrecognised explicitly chosen files are errors.
      */
     public static LoadResult load(List<Path> paths) {
-        List<FrequencyDocument> documents = new ArrayList<>();
-        Map<Path, String> errors = new LinkedHashMap<>();
-        int skipped = 0;
+        Loading loading = new Loading();
         for (Path path : paths) {
             if (Files.isDirectory(path)) {
-                List<Path> files;
-                try {
-                    files = listFiles(path);
-                } catch (IOException e) {
-                    errors.put(path, "Složku se nepodařilo přečíst: " + describe(e));
-                    continue;
-                }
-                for (Path file : files) {
-                    try {
-                        documents.add(DocumentReader.read(file));
-                    } catch (UnsupportedFormatException e) {
-                        skipped++;
-                    } catch (IOException | RuntimeException e) {
-                        errors.put(file, describe(e));
-                    }
-                }
+                loading.readFolder(path);
             } else {
-                try {
-                    documents.add(DocumentReader.read(path));
-                } catch (IOException | RuntimeException e) {
-                    errors.put(path, describe(e));
-                }
+                loading.readFile(path, false);
             }
         }
-        return new LoadResult(documents, skipped, errors);
+        return new LoadResult(loading.documents, loading.skipped, loading.errors);
     }
 
-    private static List<Path> listFiles(Path folder) throws IOException {
-        try (Stream<Path> stream = Files.list(folder)) {
-            return stream
-                    .filter(Files::isRegularFile)
-                    .sorted(Comparator.comparing(file -> file.getFileName().toString(), String.CASE_INSENSITIVE_ORDER))
-                    .toList();
-        }
-    }
+    /**
+     * Collects the outcome of one {@link #load} call.
+     */
+    private static final class Loading {
 
-    private static String describe(Exception e) {
-        if (e instanceof UnsupportedFormatException) {
-            return e.getMessage();
+        private final List<FrequencyDocument> documents = new ArrayList<>();
+        private final Map<Path, String> errors = new LinkedHashMap<>();
+        private int skipped;
+
+        private void readFolder(Path folder) {
+            List<Path> files;
+            try {
+                files = listFiles(folder);
+            } catch (IOException e) {
+                errors.put(folder, "Složku se nepodařilo přečíst: " + describe(e));
+                return;
+            }
+            for (Path file : files) {
+                readFile(file, true);
+            }
         }
-        String message = e.getMessage();
-        return message == null || message.isBlank() ? e.getClass().getSimpleName() : message;
+
+        /**
+         * @param skipUnrecognised true for files found in a folder: a file of another format is only counted,
+         *                         false for files chosen explicitly: then it is reported as an error
+         */
+        private void readFile(Path file, boolean skipUnrecognised) {
+            try {
+                documents.add(DocumentReader.read(file));
+            } catch (UnsupportedFormatException e) {
+                if (skipUnrecognised) {
+                    skipped++;
+                } else {
+                    errors.put(file, describe(e));
+                }
+            } catch (IOException | RuntimeException e) {
+                errors.put(file, describe(e));
+            }
+        }
+
+        private static List<Path> listFiles(Path folder) throws IOException {
+            try (Stream<Path> stream = Files.list(folder)) {
+                return stream
+                        .filter(Files::isRegularFile)
+                        .sorted(Comparator.comparing(file -> file.getFileName().toString(),
+                                String.CASE_INSENSITIVE_ORDER))
+                        .toList();
+            }
+        }
+
+        private static String describe(Exception e) {
+            if (e instanceof UnsupportedFormatException) {
+                return e.getMessage();
+            }
+            String message = e.getMessage();
+            return message == null || message.isBlank() ? e.getClass().getSimpleName() : message;
+        }
     }
 }

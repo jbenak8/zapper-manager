@@ -18,6 +18,9 @@ import java.math.BigDecimal;
  */
 public class SubprogramDialogController extends DialogController {
 
+    /** Caption of the field with a constant frequency, used in messages as well. */
+    private static final String FREQUENCY = "Frekvence";
+
     @FXML
     private Label titleLabel;
     @FXML
@@ -101,7 +104,7 @@ public class SubprogramDialogController extends DialogController {
         boolean range = rangeToggle.isSelected();
         startField.setVisible(range);
         startField.setManaged(range);
-        endField.setFloatingText(range ? "Do" : "Frekvence");
+        endField.setFloatingText(range ? "Do" : FREQUENCY);
         updateHint();
     }
 
@@ -112,7 +115,7 @@ public class SubprogramDialogController extends DialogController {
         String hint = "";
         try {
             Subprogram preview = new Subprogram();
-            long end = milliHertz(endField.getText(), "Frekvence");
+            long end = milliHertz(endField.getText(), FREQUENCY);
             preview.setFrequencyHzEnd(end);
             preview.setFrequencyHzStart(rangeToggle.isSelected() ? milliHertz(startField.getText(), "Od") : end);
             hint = "= " + Formats.frequency(preview);
@@ -128,7 +131,7 @@ public class SubprogramDialogController extends DialogController {
             boolean range = rangeToggle.isSelected();
             Subprogram subprogram = new Subprogram();
             subprogram.setSequence(sequence);
-            long end = milliHertz(endField.getText(), range ? "Do" : "Frekvence");
+            long end = milliHertz(endField.getText(), range ? "Do" : FREQUENCY);
             subprogram.setFrequencyHzEnd(end);
             subprogram.setFrequencyHzStart(range ? milliHertz(startField.getText(), "Od") : end);
             subprogram.setDurationMins(Validators.wholeNumber(durationField.getText(), "Délka"));

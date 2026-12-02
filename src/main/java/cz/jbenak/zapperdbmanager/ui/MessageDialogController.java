@@ -8,6 +8,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import org.kordamp.ikonli.javafx.FontIcon;
 
@@ -83,7 +84,7 @@ public class MessageDialogController extends DialogController {
         for (Dialogs.Choice choice : choices) {
             MFXButton button = new MFXButton(choice.text());
             button.getStyleClass().addAll("btn", choice.styleClass());
-            button.setMinWidth(MFXButton.USE_PREF_SIZE);
+            button.setMinWidth(Region.USE_PREF_SIZE);
             button.setOnAction(event -> {
                 result = choice.id();
                 confirm();

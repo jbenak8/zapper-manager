@@ -7,5 +7,6 @@ public enum Unit {
     HZ("Hz"),
     KHZ("kHz");
 
-    private final String unit;
+    /** Text of the unit as it is written to the file. */
+    private final String symbol;
 }

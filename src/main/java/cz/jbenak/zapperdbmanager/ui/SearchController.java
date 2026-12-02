@@ -6,7 +6,6 @@ import cz.jbenak.zapperdbmanager.model.etdfl.Group;
 import cz.jbenak.zapperdbmanager.model.etdfl.Pathogen;
 import cz.jbenak.zapperdbmanager.service.CatalogConverter;
 import cz.jbenak.zapperdbmanager.service.Formats;
-import cz.jbenak.zapperdbmanager.service.SearchService;
 import cz.jbenak.zapperdbmanager.service.SearchService.GroupHit;
 import cz.jbenak.zapperdbmanager.service.SearchService.ItemHit;
 import cz.jbenak.zapperdbmanager.service.SearchService.SearchResult;
@@ -93,25 +92,7 @@ public class SearchController {
         textColumn(durationColumn, row -> row.isGroup() ? "" : row.item().duration());
         textColumn(fileColumn, row -> row.group().document().getName());
 
-        resultTree.setRowFactory(tree -> {
-            TreeTableRow<Row> row = new TreeTableRow<>() {
-                @Override
-                protected void updateItem(Row item, boolean empty) {
-                    super.updateItem(item, empty);
-                    getStyleClass().remove("group-row");
-                    if (!empty && item != null && item.isGroup()) {
-                        getStyleClass().add("group-row");
-                    }
-                }
-            };
-            row.setOnMouseClicked(event -> {
-                if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && !row.isEmpty()
-                        && row.getItem() != null && !row.getItem().isGroup()) {
-                    onOpenSelected();
-                }
-            });
-            return row;
-        });
+        resultTree.setRowFactory(tree -> new ResultRow());
         resultTree.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.ENTER) {
                 onOpenSelected();
@@ -128,6 +109,30 @@ public class SearchController {
         openMenuItem.disableProperty().bind(notSingle);
         selected.addListener((ListChangeListener<TreeItem<Row>>) change -> updateSelectionLabel());
         updateSelectionLabel();
+    }
+
+    /**
+     * Row of the result tree: rows of groups are highlighted, a double click on an item shows it in its file.
+     */
+    private final class ResultRow extends TreeTableRow<Row> {
+
+        private ResultRow() {
+            setOnMouseClicked(event -> {
+                boolean doubleClick = event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2;
+                if (doubleClick && !isEmpty() && getItem() != null && !getItem().isGroup()) {
+                    onOpenSelected();
+                }
+            });
+        }
+
+        @Override
+        protected void updateItem(Row item, boolean empty) {
+            super.updateItem(item, empty);
+            getStyleClass().remove("group-row");
+            if (!empty && item != null && item.isGroup()) {
+                getStyleClass().add("group-row");
+            }
+        }
     }
 
     private static void textColumn(TreeTableColumn<Row, String> column, Function<Row, String> text) {
@@ -159,8 +164,8 @@ public class SearchController {
             summaryLabel.setText("Nic nenalezeno v žádném z načtených souborů.");
         } else {
             summaryLabel.setText("Nalezeno: " + Formats.plural(result.groups().size(), "skupina", "skupiny", "skupin")
-                    + "  •  " + Formats.plural(result.itemCount(), "položka", "položky", "položek")
-                    + "  •  " + Formats.plural(result.fileCount(), "soubor", "soubory", "souborů"));
+                    + Formats.SEPARATOR + Formats.plural(result.itemCount(), "položka", "položky", "položek")
+                    + Formats.SEPARATOR + Formats.plural(result.fileCount(), "soubor", "soubory", "souborů"));
         }
         boolean expand = result.groups().size() <= AUTO_EXPAND_LIMIT;
         List<TreeItem<Row>> groupItems = new ArrayList<>(result.groups().size());
@@ -197,7 +202,7 @@ public class SearchController {
                     + "a převezměte je do katalogu.");
         } else {
             selectionLabel.setText("Vybráno: " + Formats.plural(groups, "celá skupina", "celé skupiny", "celých skupin")
-                    + "  •  " + Formats.plural(items, "jednotlivá položka", "jednotlivé položky", "jednotlivých položek"));
+                    + Formats.SEPARATOR + Formats.plural(items, "jednotlivá položka", "jednotlivé položky", "jednotlivých položek"));
         }
     }
 

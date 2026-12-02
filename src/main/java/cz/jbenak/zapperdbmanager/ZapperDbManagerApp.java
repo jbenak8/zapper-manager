@@ -8,19 +8,13 @@ import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.SnapshotParameters;
-import javafx.scene.canvas.Canvas;
-import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.image.Image;
-import javafx.scene.paint.Color;
-import javafx.scene.paint.CycleMethod;
-import javafx.scene.paint.LinearGradient;
-import javafx.scene.paint.Stop;
-import javafx.scene.shape.StrokeLineCap;
-import javafx.scene.shape.StrokeLineJoin;
 import javafx.stage.Stage;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Entry point of the application. Files and folders passed as program arguments are opened at start.
@@ -28,6 +22,7 @@ import java.io.IOException;
 public class ZapperDbManagerApp extends Application {
 
     public static final String TITLE = "Zapper DB Manager";
+    private static final int[] ICON_SIZES = {16, 24, 32, 48, 64, 128, 256};
 
     @Override
     public void start(Stage stage) throws IOException {
@@ -50,44 +45,27 @@ public class ZapperDbManagerApp extends Application {
         stage.setTitle(TITLE);
         stage.setMinWidth(1040);
         stage.setMinHeight(620);
-        stage.getIcons().addAll(createIcon(32), createIcon(64), createIcon(256));
+        stage.getIcons().addAll(loadIcons());
         controller.attach(stage, getParameters().getUnnamed());
         stage.show();
     }
 
     /**
-     * Draws the application icon: a white sine wave on a rounded indigo square.
+     * Loads the application icon in all available sizes; the window system picks the best one for the title bar,
+     * the task bar and the task switcher. The files show the same logo as the header of the main window.
      */
-    private static Image createIcon(int size) {
-        Canvas canvas = new Canvas(size, size);
-        GraphicsContext graphics = canvas.getGraphicsContext2D();
-        graphics.setFill(new LinearGradient(0, 0, 1, 1, true, CycleMethod.NO_CYCLE,
-                new Stop(0, Color.web("#6570E8")), new Stop(1, Color.web("#3E49B8"))));
-        graphics.fillRoundRect(0, 0, size, size, size * 0.46, size * 0.46);
-        graphics.setStroke(Color.WHITE);
-        graphics.setLineWidth(Math.max(2, size * 0.085));
-        graphics.setLineCap(StrokeLineCap.ROUND);
-        graphics.setLineJoin(StrokeLineJoin.ROUND);
-        double left = size * 0.2;
-        double width = size * 0.6;
-        double middle = size / 2.0;
-        double amplitude = size * 0.2;
-        graphics.beginPath();
-        int steps = 48;
-        for (int i = 0; i <= steps; i++) {
-            double t = (double) i / steps;
-            double x = left + t * width;
-            double y = middle - Math.sin(t * 2 * Math.PI) * amplitude;
-            if (i == 0) {
-                graphics.moveTo(x, y);
-            } else {
-                graphics.lineTo(x, y);
+    private static List<Image> loadIcons() {
+        List<Image> icons = new ArrayList<>();
+        for (int size : ICON_SIZES) {
+            try (InputStream stream = ZapperDbManagerApp.class.getResourceAsStream("icons/app-" + size + ".png")) {
+                if (stream != null) {
+                    icons.add(new Image(stream));
+                }
+            } catch (IOException e) {
+                // a missing icon size is not a reason to refuse to start
             }
         }
-        graphics.stroke();
-        SnapshotParameters parameters = new SnapshotParameters();
-        parameters.setFill(Color.TRANSPARENT);
-        return canvas.snapshot(parameters, null);
+        return icons;
     }
 
     public static void main(String[] args) {

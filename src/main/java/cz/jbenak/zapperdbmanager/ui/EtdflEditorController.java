@@ -83,6 +83,12 @@ public class EtdflEditorController extends GroupedEditorController<EtdflDocument
     }
 
     @Override
+    protected String groupPrefix(Group group) {
+        // groups of pathogens have no number in the file
+        return null;
+    }
+
+    @Override
     protected int rowNumber(int index) {
         return index + 1;
     }

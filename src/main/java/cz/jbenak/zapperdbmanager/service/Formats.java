@@ -15,6 +15,9 @@ import java.util.regex.Pattern;
 public final class Formats {
 
     private static final Pattern DIACRITICS = Pattern.compile("\\p{M}+");
+    /** Separator of the parts of summaries shown in the user interface, e.g. "3 skupiny  •  12 položek". */
+    public static final String SEPARATOR = "  •  ";
+
     private static final String RANGE_SEPARATOR = " – ";
 
     private Formats() {
@@ -26,7 +29,7 @@ public final class Formats {
      * @return e.g. {@code 377.500 kHz} for a constant frequency or {@code 366.000 – 389.000 kHz} for a range.
      */
     public static String frequency(Pathogen pathogen) {
-        String unit = pathogen.getFrequencyUnit() != null ? " " + pathogen.getFrequencyUnit().getUnit() : "";
+        String unit = pathogen.getFrequencyUnit() != null ? " " + pathogen.getFrequencyUnit().getSymbol() : "";
         String end = decimal(pathogen.getFrequencyEnd());
         if (pathogen.getFrequencyStart() == null) {
             return end + unit;
@@ -141,7 +144,14 @@ public final class Formats {
      * @return count with the right Czech form of the noun, e.g. {@code 1 skupina}, {@code 3 skupiny}, {@code 12 skupin}.
      */
     public static String plural(long count, String one, String few, String many) {
-        String noun = count == 1 ? one : (count >= 2 && count <= 4 ? few : many);
+        String noun;
+        if (count == 1) {
+            noun = one;
+        } else if (count >= 2 && count <= 4) {
+            noun = few;
+        } else {
+            noun = many;
+        }
         return count(count) + " " + noun;
     }
 
@@ -149,7 +159,7 @@ public final class Formats {
      * @return number with thousands separated by a non-breaking space.
      */
     public static String count(long count) {
-        return String.format(Locale.ROOT, "%,d", count).replace(',', ' ');
+        return String.format(Locale.ROOT, "%,d", count).replace(',', '\u00A0');
     }
 
     /**

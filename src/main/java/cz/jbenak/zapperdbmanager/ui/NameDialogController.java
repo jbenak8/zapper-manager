@@ -6,7 +6,7 @@ import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
 /**
  * Controller of {@code name-dialog.fxml}: asks for one name (group, program, catalog).
@@ -24,7 +24,7 @@ public class NameDialogController extends DialogController {
     @FXML
     private MFXButton confirmButton;
 
-    private Function<String, String> validator = value -> null;
+    private UnaryOperator<String> validator = value -> null;
 
     @FXML
     private void initialize() {
@@ -34,7 +34,7 @@ public class NameDialogController extends DialogController {
     }
 
     void configure(String title, String subtitle, String fieldLabel, String initialValue, String confirmText,
-                   Function<String, String> validator) {
+                   UnaryOperator<String> validator) {
         titleLabel.setText(title);
         subtitleLabel.setText(subtitle);
         boolean hasSubtitle = subtitle != null && !subtitle.isBlank();

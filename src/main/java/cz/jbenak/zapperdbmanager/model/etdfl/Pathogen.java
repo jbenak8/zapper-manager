@@ -31,7 +31,7 @@ public class Pathogen {
                 frequencyStartValue,
                 frequencyEndValue.toPlainString(),
                 formatOffset(offset),
-                frequencyUnit != null ? frequencyUnit.getUnit() : "",
+                frequencyUnit != null ? frequencyUnit.getSymbol() : "",
                 Integer.toString(durationHours),
                 Integer.toString(durationMins),
                 Integer.toString(durationSecs));

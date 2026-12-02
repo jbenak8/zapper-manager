@@ -26,12 +26,14 @@ import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.Function;
 
@@ -148,9 +150,7 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
     protected abstract String groupName(G group);
 
     /** @return short text shown before the group name in the list (e.g. program number) or {@code null}. */
-    protected String groupPrefix(G group) {
-        return null;
-    }
+    protected abstract String groupPrefix(G group);
 
     /** @return number shown in the "#" column for the row with the given zero-based position. */
     protected abstract int rowNumber(int index);
@@ -192,52 +192,66 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
 
     @FXML
     protected void initialize() {
+        initGroupList();
+        initItemTable();
+        bindActions();
+        showGroup(null);
+    }
+
+    private void initGroupList() {
         groupList.setCellFactory(list -> new GroupCell());
         groupList.setPlaceholder(new Label("Nic k zobrazení"));
         // invalidation listeners: they fire even when the newly selected group equals() the previous one
         groupList.getSelectionModel().selectedIndexProperty().addListener(observable -> syncCurrentGroup());
         groupList.getSelectionModel().selectedItemProperty().addListener(observable -> syncCurrentGroup());
-        groupList.setOnKeyPressed(event -> {
-            if (event.getCode() == KeyCode.F2) {
-                onRenameGroup();
-            } else if (event.getCode() == KeyCode.DELETE) {
-                onDeleteGroup();
-            }
-        });
+        groupList.setOnKeyPressed(this::onGroupListKey);
         groupFilterField.textProperty().addListener((observable, oldValue, newValue) -> applyFilter());
+    }
 
+    private void onGroupListKey(KeyEvent event) {
+        if (event.getCode() == KeyCode.F2) {
+            onRenameGroup();
+        } else if (event.getCode() == KeyCode.DELETE) {
+            onDeleteGroup();
+        }
+    }
+
+    private void initItemTable() {
         itemTable.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
-        itemTable.setRowFactory(table -> {
-            TableRow<I> row = new TableRow<>();
-            row.setOnMouseClicked(event -> {
-                if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && !row.isEmpty()) {
-                    onEditItem();
-                }
-            });
-            return row;
-        });
-        itemTable.setOnKeyPressed(event -> {
-            if (event.getCode() == KeyCode.ENTER) {
-                onEditItem();
-                event.consume();
-            } else if (event.getCode() == KeyCode.DELETE) {
-                onDeleteItems();
-            } else if (event.getCode() == KeyCode.INSERT) {
-                onAddItem();
-            }
-        });
-        indexColumn.setCellFactory(column -> new TableCell<>() {
-            @Override
-            protected void updateItem(String item, boolean empty) {
-                super.updateItem(item, empty);
-                setText(empty || getIndex() < 0 ? null : Integer.toString(rowNumber(getIndex())));
-                if (!getStyleClass().contains("muted-cell")) {
-                    getStyleClass().add("muted-cell");
-                }
-            }
-        });
+        itemTable.setRowFactory(table -> createItemRow());
+        itemTable.setOnKeyPressed(this::onItemTableKey);
+        indexColumn.setCellFactory(column -> new RowNumberCell());
         configureColumns();
+    }
 
+    /**
+     * @return table row which opens the edit form on a double click.
+     */
+    private TableRow<I> createItemRow() {
+        TableRow<I> row = new TableRow<>();
+        row.setOnMouseClicked(event -> {
+            if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && !row.isEmpty()) {
+                onEditItem();
+            }
+        });
+        return row;
+    }
+
+    private void onItemTableKey(KeyEvent event) {
+        if (event.getCode() == KeyCode.ENTER) {
+            onEditItem();
+            event.consume();
+        } else if (event.getCode() == KeyCode.DELETE) {
+            onDeleteItems();
+        } else if (event.getCode() == KeyCode.INSERT) {
+            onAddItem();
+        }
+    }
+
+    /**
+     * Enables the buttons and menu items only when they make sense for the current selection.
+     */
+    private void bindActions() {
         BooleanBinding noGroup = groupList.getSelectionModel().selectedIndexProperty().lessThan(0);
         BooleanBinding filtering = groupFilterField.textProperty().isNotEmpty();
         ObservableList<Integer> selectedRows = itemTable.getSelectionModel().getSelectedIndices();
@@ -252,8 +266,22 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
         disableWhen(notSingleRow, editItemMenuItem);
         disableWhen(noRow, moveItemUpButton, moveItemDownButton, deleteItemButton);
         disableWhen(noRow, deleteItemMenuItem);
+    }
 
-        showGroup(null);
+    /**
+     * Cell of the "#" column showing the number of the row.
+     */
+    private final class RowNumberCell extends TableCell<I, String> {
+
+        private RowNumberCell() {
+            getStyleClass().add("muted-cell");
+        }
+
+        @Override
+        protected void updateItem(String item, boolean empty) {
+            super.updateItem(item, empty);
+            setText(empty || getIndex() < 0 ? null : Integer.toString(rowNumber(getIndex())));
+        }
     }
 
     private static void disableWhen(BooleanBinding condition, Node... nodes) {
@@ -386,7 +414,7 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
         warningsButton.setVisible(warnings > 0);
         warningsButton.setManaged(warnings > 0);
         warningsButton.setText(Formats.count(warnings) + " upozornění");
-        statsLabel.setText(groupNoun().count(document.getGroupCount()) + "  •  "
+        statsLabel.setText(groupNoun().count(document.getGroupCount()) + Formats.SEPARATOR
                 + itemNoun().count(document.getItemCount()));
         updateHeaderExtras();
     }
@@ -575,7 +603,7 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
     private List<Integer> selectedRows() {
         List<Integer> selected = new ArrayList<>(itemTable.getSelectionModel().getSelectedIndices());
         selected.removeIf(index -> index == null || index < 0 || index >= items.size());
-        Collections.sort(selected);
+        selected.sort(Comparator.naturalOrder());
         return selected;
     }
 
@@ -670,10 +698,8 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
         if (edge + direction < 0 || edge + direction >= items.size()) {
             return;
         }
-        List<Integer> order = new ArrayList<>(selected);
-        if (direction > 0) {
-            Collections.reverse(order);
-        }
+        // rows are swapped starting from the side they move to, so that they do not overtake each other
+        List<Integer> order = direction > 0 ? selected.reversed() : selected;
         for (int row : order) {
             I moved = items.get(row);
             items.set(row, items.get(row + direction));
@@ -738,9 +764,9 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
         GroupCell() {
             box.getStyleClass().add("group-cell");
             prefix.getStyleClass().add("group-number");
-            prefix.setMinWidth(Label.USE_PREF_SIZE);
+            prefix.setMinWidth(Region.USE_PREF_SIZE);
             count.getStyleClass().add("group-count");
-            count.setMinWidth(Label.USE_PREF_SIZE);
+            count.setMinWidth(Region.USE_PREF_SIZE);
             name.setMaxWidth(Double.MAX_VALUE);
             name.setTextOverrun(OverrunStyle.ELLIPSIS);
             HBox.setHgrow(name, Priority.ALWAYS);

@@ -55,13 +55,14 @@ public class AddToCatalogDialogController extends DialogController {
         });
         catalogCombo.valueProperty().addListener((observable, oldValue, newValue) -> updateGroups());
         groupCombo.disableProperty().bind(singleGroupRadio.selectedProperty().not());
-        singleGroupRadio.selectedProperty().addListener((observable, oldValue, selected) -> {
-            if (selected && groupCombo.getEditor().getText().isBlank() && !blocks.isEmpty()) {
+        singleGroupRadio.selectedProperty().addListener((observable, oldValue, newValue) -> {
+            if (!singleGroupRadio.isSelected()) {
+                return;
+            }
+            if (groupCombo.getEditor().getText().isBlank() && !blocks.isEmpty()) {
                 groupCombo.getEditor().setText(blocks.get(0).getName());
             }
-            if (selected) {
-                groupCombo.requestFocus();
-            }
+            groupCombo.requestFocus();
         });
     }
 
@@ -72,7 +73,7 @@ public class AddToCatalogDialogController extends DialogController {
         for (Group block : blocks) {
             items += block.getPathogens().size();
         }
-        summaryLabel.setText("Přebírá se: " + Formats.plural(blocks.size(), "skupina", "skupiny", "skupin") + "  •  "
+        summaryLabel.setText("Přebírá se: " + Formats.plural(blocks.size(), "skupina", "skupiny", "skupin") + Formats.SEPARATOR
                 + Formats.plural(items, "položka", "položky", "položek"));
         refreshCatalogs(context.workspace().getTargetCatalog());
     }
