@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<!-- Message, question or list of details. The buttons are created by the controller. -->
+<VBox prefWidth="520.0" styleClass="app-root, dialog-card" stylesheets="@../css/app.css"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="cz.jbenak.zapperdbmanager.ui.MessageDialogController">
+
+    <HBox alignment="TOP_LEFT" spacing="14.0" styleClass="dialog-header">
+        <StackPane fx:id="iconPane" styleClass="dialog-icon, dialog-icon-info">
+            <FontIcon fx:id="icon" iconLiteral="mdi2i-information-outline" iconSize="22"/>
+        </StackPane>
+        <VBox spacing="5.0" HBox.hgrow="ALWAYS">
+            <Label fx:id="titleLabel" styleClass="dialog-title" text="Nadpis" wrapText="true"/>
+            <Label fx:id="messageLabel" styleClass="dialog-text" text="Text zprávy" wrapText="true"/>
+        </VBox>
+    </HBox>
+
+    <ListView fx:id="detailsList" prefHeight="230.0" styleClass="details-list"/>
+
+    <HBox fx:id="buttonBar" alignment="CENTER_RIGHT" spacing="8.0"/>
+</VBox>

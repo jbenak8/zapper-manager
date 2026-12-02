@@ -1,0 +1,312 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>cz.jbenak</groupId>
+    <artifactId>zapper-db-manager</artifactId>
+    <version>1.0-SNAPSHOT</version>
+    <name>zapper-db-manager</name>
+
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <junit.version>5.12.1</junit.version>
+        <ikonli.version>12.4.0</ikonli.version>
+        <lombok.version>1.18.48</lombok.version>
+
+        <!--
+            Packaging with jpackage (profiles "app-image" and "installer" at the end of this file).
+            ASCII only here: the texts end up in the Windows Installer database.
+        -->
+        <app.name>Zapper DB Manager</app.name>
+        <!-- installers accept only numbers: major.minor.build -->
+        <app.version>1.0.0</app.version>
+        <app.vendor>Jan Benak</app.vendor>
+        <app.description>Editor of zapper frequency files</app.description>
+        <app.module>cz.jbenak.zapperdbmanager/cz.jbenak.zapperdbmanager.ZapperDbManagerApp</app.module>
+        <!-- overridden per operating system by the "platform-*" profiles -->
+        <installer.type>APP_IMAGE</installer.type>
+        <installer.name>${app.name}</installer.name>
+        <installer.resources>${project.basedir}/src/main/packaging/linux</installer.resources>
+        <installer.icon>${project.basedir}/src/main/packaging/linux/zapper-db-manager.png</installer.icon>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-controls</artifactId>
+            <version>21.0.6</version>
+        </dependency>
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-fxml</artifactId>
+            <version>21.0.6</version>
+        </dependency>
+        <dependency>
+            <groupId>org.kordamp.ikonli</groupId>
+            <artifactId>ikonli-javafx</artifactId>
+            <version>${ikonli.version}</version>
+        </dependency>
+        <!-- Icon pack for Ikonli (ikonli-javafx itself does not contain any icons) -->
+        <dependency>
+            <groupId>org.kordamp.ikonli</groupId>
+            <artifactId>ikonli-materialdesign2-pack</artifactId>
+            <version>${ikonli.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-api</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-engine</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.github.palexdev</groupId>
+            <artifactId>materialfx</artifactId>
+            <version>11.17.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <version>${lombok.version}</version>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-jar-plugin</artifactId>
+                    <version>3.4.2</version>
+                </plugin>
+                <!-- Packaging step 1: all runtime libraries next to each other as a module path for jpackage -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-dependency-plugin</artifactId>
+                    <version>3.8.1</version>
+                    <executions>
+                        <execution>
+                            <id>installer-modules</id>
+                            <phase>package</phase>
+                            <goals>
+                                <goal>copy-dependencies</goal>
+                            </goals>
+                            <configuration>
+                                <includeScope>runtime</includeScope>
+                                <outputDirectory>${project.build.directory}/installer-modules</outputDirectory>
+                            </configuration>
+                        </execution>
+                    </executions>
+                </plugin>
+                <!--
+                    Packaging step 2: jpackage builds a trimmed Java runtime with the application inside and
+                    wraps it into a native launcher (and installer). Settings common to all package types.
+                -->
+                <plugin>
+                    <groupId>org.panteleyev</groupId>
+                    <artifactId>jpackage-maven-plugin</artifactId>
+                    <version>1.8.0</version>
+                    <configuration>
+                        <name>${installer.name}</name>
+                        <appVersion>${app.version}</appVersion>
+                        <vendor>${app.vendor}</vendor>
+                        <description>${app.description}</description>
+                        <icon>${installer.icon}</icon>
+                        <resourceDir>${installer.resources}</resourceDir>
+                        <destination>${project.build.directory}/installer</destination>
+                        <removeDestination>true</removeDestination>
+                        <module>${app.module}</module>
+                        <modulePaths>
+                            <modulePath>${project.build.directory}/installer-modules</modulePath>
+                            <modulePath>${project.build.directory}/${project.build.finalName}.jar</modulePath>
+                        </modulePaths>
+                        <javaOptions>
+                            <option>--enable-native-access=javafx.graphics</option>
+                        </javaOptions>
+                        <!--
+                            The defaults of jpackage plus one exclusion: the Ikonli jars carry OSGi descriptors
+                            in the same folder (OSGI-INF) and newer jlink versions refuse such an overlap.
+                        -->
+                        <jLinkOptions>
+                            <jLinkOption>--strip-native-commands</jLinkOption>
+                            <jLinkOption>--strip-debug</jLinkOption>
+                            <jLinkOption>--no-man-pages</jLinkOption>
+                            <jLinkOption>--no-header-files</jLinkOption>
+                            <jLinkOption>--exclude-resources=glob:**/OSGI-INF/**</jLinkOption>
+                        </jLinkOptions>
+                    </configuration>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.13.0</version>
+                <configuration>
+                    <!-- JavaFX 21 requires Java 17+ at runtime anyway -->
+                    <release>21</release>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                            <version>${lombok.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.2</version>
+            </plugin>
+            <plugin>
+                <groupId>org.openjfx</groupId>
+                <artifactId>javafx-maven-plugin</artifactId>
+                <version>0.0.8</version>
+                <executions>
+                    <execution>
+                        <!-- Default configuration for running with: mvn clean javafx:run -->
+                        <id>default-cli</id>
+                        <configuration>
+                            <mainClass>cz.jbenak.zapperdbmanager/cz.jbenak.zapperdbmanager.ZapperDbManagerApp</mainClass>
+                            <launcher>app</launcher>
+                            <jlinkZipName>app</jlinkZipName>
+                            <jlinkImageName>app</jlinkImageName>
+                            <noManPages>true</noManPages>
+                            <stripDebug>true</stripDebug>
+                            <noHeaderFiles>true</noHeaderFiles>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <!-- ============ platform dependent settings of the packages, activated automatically ============ -->
+        <profile>
+            <id>platform-windows</id>
+            <activation>
+                <os>
+                    <family>windows</family>
+                </os>
+            </activation>
+            <properties>
+                <!-- MSI (or EXE) needs the WiX Toolset on the PATH -->
+                <installer.type>MSI</installer.type>
+                <installer.name>${app.name}</installer.name>
+                <installer.resources>${project.basedir}/src/main/packaging/windows</installer.resources>
+                <installer.icon>${project.basedir}/src/main/packaging/windows/zapper-db-manager.ico</installer.icon>
+            </properties>
+        </profile>
+        <profile>
+            <id>platform-linux</id>
+            <activation>
+                <os>
+                    <name>linux</name>
+                </os>
+            </activation>
+            <properties>
+                <!-- DEB for Kubuntu/Ubuntu/Debian; needs the packages binutils and fakeroot -->
+                <installer.type>DEB</installer.type>
+                <!-- package and launcher name; the name shown in the menu is set in zapper-db-manager.desktop -->
+                <installer.name>zapper-db-manager</installer.name>
+                <installer.resources>${project.basedir}/src/main/packaging/linux</installer.resources>
+                <installer.icon>${project.basedir}/src/main/packaging/linux/zapper-db-manager.png</installer.icon>
+            </properties>
+        </profile>
+
+        <!--
+            Portable application folder with a native launcher and its own Java runtime, nothing is installed:
+                mvnw clean package -Papp-image
+            Result: target/installer/Zapper DB Manager/Zapper DB Manager.exe      (Windows)
+                    target/installer/zapper-db-manager/bin/zapper-db-manager      (Linux)
+        -->
+        <profile>
+            <id>app-image</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-dependency-plugin</artifactId>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.panteleyev</groupId>
+                        <artifactId>jpackage-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>app-image</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>jpackage</goal>
+                                </goals>
+                                <configuration>
+                                    <type>APP_IMAGE</type>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <!--
+            Installer for the operating system the build runs on (jpackage cannot build for another system):
+                mvnw clean package -Pinstaller
+            Result: target/installer/Zapper DB Manager-1.0.0.msi                  (Windows)
+                    target/installer/zapper-db-manager_1.0.0*.deb                 (Linux)
+            Needed on Windows: WiX Toolset (https://wixtoolset.org), on Linux: sudo apt install fakeroot binutils
+            Another package type can be chosen with e.g. -Dinstaller.type=EXE or -Dinstaller.type=RPM.
+        -->
+        <profile>
+            <id>installer</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-dependency-plugin</artifactId>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.panteleyev</groupId>
+                        <artifactId>jpackage-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>installer</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>jpackage</goal>
+                                </goals>
+                                <configuration>
+                                    <type>${installer.type}</type>
+                                    <!-- Windows: Start menu entry, optional desktop shortcut, choice of the folder -->
+                                    <winMenu>true</winMenu>
+                                    <winShortcut>true</winShortcut>
+                                    <winShortcutPrompt>true</winShortcutPrompt>
+                                    <winDirChooser>true</winDirChooser>
+                                    <!-- keep this id forever: a newer version then replaces the installed one -->
+                                    <winUpgradeUuid>31be8a2e-20d1-40bc-ad22-22e943925520</winUpgradeUuid>
+                                    <!-- Linux: entry in the application menu -->
+                                    <linuxShortcut>true</linuxShortcut>
+                                    <linuxPackageName>zapper-db-manager</linuxPackageName>
+                                    <linuxAppCategory>utils</linuxAppCategory>
+                                    <linuxMenuGroup>Utility</linuxMenuGroup>
+                                    <!-- libraries needed by JavaFX which jpackage cannot detect itself -->
+                                    <linuxPackageDeps>libgtk-3-0, libgl1, libxtst6</linuxPackageDeps>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+</project>

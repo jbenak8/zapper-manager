@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import io.github.palexdev.materialfx.controls.MFXButton?>
+<?import javafx.scene.control.ContextMenu?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.MenuItem?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.control.TreeTableColumn?>
+<?import javafx.scene.control.TreeTableView?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<!-- Results of the search across all loaded files. -->
+<VBox prefHeight="700.0" prefWidth="1040.0" styleClass="app-root, editor" stylesheets="@../css/app.css"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="cz.jbenak.zapperdbmanager.ui.SearchController">
+
+    <HBox alignment="CENTER_LEFT" spacing="14.0">
+        <StackPane styleClass="file-avatar-large, avatar-search">
+            <FontIcon iconLiteral="mdi2t-text-box-search-outline" iconSize="26"/>
+        </StackPane>
+        <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+            <Label fx:id="titleLabel" styleClass="editor-title" text="Výsledky hledání"/>
+            <Label fx:id="summaryLabel" styleClass="editor-subtitle" text="Nic nenalezeno"/>
+        </VBox>
+    </HBox>
+
+    <VBox styleClass="card" VBox.vgrow="ALWAYS">
+        <HBox styleClass="card-header">
+            <VBox alignment="CENTER_LEFT" minWidth="60.0" HBox.hgrow="ALWAYS">
+                <Label styleClass="card-title" text="Nalezené skupiny a položky"/>
+                <Label fx:id="selectionLabel" styleClass="card-subtitle"
+                       text="Označte skupiny nebo jednotlivé položky a převezměte je do katalogu."/>
+            </VBox>
+            <MFXButton minWidth="-Infinity" onAction="#onExpandAll" styleClass="btn, icon-btn" text="">
+                <graphic>
+                    <FontIcon iconLiteral="mdi2u-unfold-more-horizontal"/>
+                </graphic>
+                <tooltip>
+                    <Tooltip text="Rozbalit vše"/>
+                </tooltip>
+            </MFXButton>
+            <MFXButton minWidth="-Infinity" onAction="#onCollapseAll" styleClass="btn, icon-btn" text="">
+                <graphic>
+                    <FontIcon iconLiteral="mdi2u-unfold-less-horizontal"/>
+                </graphic>
+                <tooltip>
+                    <Tooltip text="Sbalit vše"/>
+                </tooltip>
+            </MFXButton>
+            <MFXButton minWidth="-Infinity" fx:id="openButton" onAction="#onOpenSelected" styleClass="btn" text="Zobrazit v souboru">
+                <graphic>
+                    <FontIcon iconLiteral="mdi2o-open-in-new"/>
+                </graphic>
+                <tooltip>
+                    <Tooltip text="Přejde na vybraný řádek v jeho souboru (dvojklik)"/>
+                </tooltip>
+            </MFXButton>
+            <MFXButton minWidth="-Infinity" fx:id="addToCatalogButton" onAction="#onAddToCatalog" styleClass="btn, btn-primary"
+                       text="Převzít do katalogu">
+                <graphic>
+                    <FontIcon iconLiteral="mdi2b-bookmark-plus-outline"/>
+                </graphic>
+                <tooltip>
+                    <Tooltip text="Vybraná skupina se převezme celá, vybrané položky jednotlivě"/>
+                </tooltip>
+                <HBox.margin>
+                    <Insets left="6.0"/>
+                </HBox.margin>
+            </MFXButton>
+        </HBox>
+        <TreeTableView fx:id="resultTree" showRoot="false" VBox.vgrow="ALWAYS">
+            <columns>
+                <TreeTableColumn fx:id="nameColumn" prefWidth="330.0" sortable="false" text="Skupina / položka"/>
+                <TreeTableColumn fx:id="frequencyColumn" prefWidth="220.0" sortable="false" text="Frekvence"/>
+                <TreeTableColumn fx:id="durationColumn" prefWidth="110.0" sortable="false" text="Délka"/>
+                <TreeTableColumn fx:id="fileColumn" prefWidth="220.0" sortable="false" text="Soubor"/>
+            </columns>
+            <columnResizePolicy>
+                <TreeTableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
+            </columnResizePolicy>
+            <contextMenu>
+                <ContextMenu>
+                    <items>
+                        <MenuItem fx:id="addToCatalogMenuItem" onAction="#onAddToCatalog"
+                                  text="Převzít do katalogu…"/>
+                        <MenuItem fx:id="openMenuItem" onAction="#onOpenSelected" text="Zobrazit v souboru"/>
+                    </items>
+                </ContextMenu>
+            </contextMenu>
+        </TreeTableView>
+    </VBox>
+</VBox>

@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import io.github.palexdev.materialfx.controls.MFXButton?>
+<?import io.github.palexdev.materialfx.controls.MFXRadioButton?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ToggleGroup?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<!-- Takes over chosen groups and pathogens into a catalog. -->
+<VBox prefWidth="540.0" styleClass="app-root, dialog-card" stylesheets="@../css/app.css"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="cz.jbenak.zapperdbmanager.ui.AddToCatalogDialogController">
+
+    <fx:define>
+        <ToggleGroup fx:id="placementGroup"/>
+    </fx:define>
+
+    <HBox alignment="CENTER_LEFT" spacing="14.0" styleClass="dialog-header">
+        <StackPane styleClass="dialog-icon, dialog-icon-info">
+            <FontIcon iconLiteral="mdi2b-bookmark-plus-outline" iconSize="22"/>
+        </StackPane>
+        <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+            <Label styleClass="dialog-title" text="Převzít do katalogu"/>
+            <Label fx:id="summaryLabel" styleClass="dialog-text" text="Přebírá se 1 skupina a 12 položek"
+                   wrapText="true"/>
+        </VBox>
+    </HBox>
+
+    <VBox spacing="7.0">
+        <Label styleClass="form-label" text="CÍLOVÝ KATALOG"/>
+        <HBox alignment="CENTER_LEFT" spacing="8.0">
+            <ComboBox fx:id="catalogCombo" maxWidth="1.7976931348623157E308" promptText="Vyberte katalog"
+                      HBox.hgrow="ALWAYS"/>
+            <MFXButton minWidth="-Infinity" onAction="#onNewCatalog" styleClass="btn, btn-outline" text="Nový katalog">
+                <graphic>
+                    <FontIcon iconLiteral="mdi2p-plus"/>
+                </graphic>
+                <tooltip>
+                    <Tooltip text="Vytvoří nový prázdný katalog"/>
+                </tooltip>
+            </MFXButton>
+        </HBox>
+    </VBox>
+
+    <VBox spacing="9.0">
+        <Label styleClass="form-label" text="UMÍSTĚNÍ V KATALOGU"/>
+        <MFXRadioButton fx:id="keepGroupsRadio" selected="true" text="Zachovat původní skupiny"
+                        toggleGroup="$placementGroup"/>
+        <Label styleClass="hint"
+               text="Skupiny, které v katalogu ještě nejsou, se vytvoří. Do skupin se stejným názvem se položky připojí na konec."
+               wrapText="true">
+            <VBox.margin>
+                <Insets left="30.0"/>
+            </VBox.margin>
+        </Label>
+        <MFXRadioButton fx:id="singleGroupRadio" text="Vložit vše do jedné skupiny"
+                        toggleGroup="$placementGroup"/>
+        <ComboBox fx:id="groupCombo" editable="true" maxWidth="1.7976931348623157E308"
+                  promptText="Vyberte skupinu katalogu nebo napište název nové">
+            <VBox.margin>
+                <Insets left="30.0"/>
+            </VBox.margin>
+        </ComboBox>
+    </VBox>
+
+    <Label fx:id="messageLabel" styleClass="error-label" text="Chybová zpráva" wrapText="true"/>
+
+    <HBox alignment="CENTER_RIGHT" spacing="8.0">
+        <MFXButton minWidth="-Infinity" onAction="#onCancel" styleClass="btn, btn-outline" text="Zrušit"/>
+        <MFXButton minWidth="-Infinity" fx:id="confirmButton" onAction="#onConfirm" styleClass="btn, btn-primary" text="Převzít">
+            <graphic>
+                <FontIcon iconLiteral="mdi2c-check"/>
+            </graphic>
+        </MFXButton>
+    </HBox>
+</VBox>

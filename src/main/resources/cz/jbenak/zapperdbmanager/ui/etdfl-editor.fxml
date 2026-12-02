@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import io.github.palexdev.materialfx.controls.MFXButton?>
+<?import io.github.palexdev.materialfx.controls.MFXTextField?>
+<?import javafx.scene.control.ContextMenu?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.MenuItem?>
+<?import javafx.scene.control.SeparatorMenuItem?>
+<?import javafx.scene.control.SplitPane?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<!-- Editor of a file with groups of pathogens (also used for user catalogs). -->
+<VBox prefHeight="700.0" prefWidth="1040.0" styleClass="app-root, editor" stylesheets="@../css/app.css"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="cz.jbenak.zapperdbmanager.ui.EtdflEditorController">
+
+    <!-- file header -->
+    <HBox alignment="CENTER_LEFT" spacing="14.0">
+        <StackPane styleClass="file-avatar-large, avatar-etdfl">
+            <FontIcon iconLiteral="mdi2v-virus-outline" iconSize="26"/>
+        </StackPane>
+        <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+            <HBox alignment="CENTER_LEFT" spacing="9.0">
+                <Label fx:id="titleLabel" styleClass="editor-title" text="Název souboru"/>
+                <Label styleClass="chip, chip-accent" text="Skupiny patogenů"/>
+                <Label fx:id="catalogChip" styleClass="chip, chip-accent" text="Cílový katalog"/>
+                <Label fx:id="modifiedChip" styleClass="chip, chip-warn" text="Neuložené změny"/>
+            </HBox>
+            <Label fx:id="pathLabel" styleClass="editor-subtitle" text="Cesta k souboru"/>
+        </VBox>
+        <MFXButton minWidth="-Infinity" fx:id="warningsButton" onAction="#onShowWarnings" styleClass="btn, btn-warn" text="Upozornění">
+            <graphic>
+                <FontIcon iconLiteral="mdi2a-alert-outline"/>
+            </graphic>
+            <tooltip>
+                <Tooltip text="Při načítání souboru byly nalezeny nesrovnalosti"/>
+            </tooltip>
+        </MFXButton>
+        <Label fx:id="statsLabel" styleClass="stats" text="0 skupin"/>
+    </HBox>
+
+    <SplitPane dividerPositions="0.34" VBox.vgrow="ALWAYS">
+
+        <!-- groups -->
+        <VBox minWidth="250.0" styleClass="card">
+            <HBox styleClass="card-header">
+                <Label styleClass="card-title" text="Skupiny"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <MFXButton minWidth="-Infinity" onAction="#onAddGroup" styleClass="btn, icon-btn" text="">
+                    <graphic>
+                        <FontIcon iconLiteral="mdi2p-plus"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="Nová skupina"/>
+                    </tooltip>
+                </MFXButton>
+                <MFXButton minWidth="-Infinity" fx:id="renameGroupButton" onAction="#onRenameGroup" styleClass="btn, icon-btn" text="">
+                    <graphic>
+                        <FontIcon iconLiteral="mdi2p-pencil-outline"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="Přejmenovat skupinu (F2)"/>
+                    </tooltip>
+                </MFXButton>
+                <MFXButton minWidth="-Infinity" fx:id="duplicateGroupButton" onAction="#onDuplicateGroup" styleClass="btn, icon-btn" text="">
+                    <graphic>
+                        <FontIcon iconLiteral="mdi2c-content-copy"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="Vytvořit kopii skupiny"/>
+                    </tooltip>
+                </MFXButton>
+                <MFXButton minWidth="-Infinity" fx:id="moveGroupUpButton" onAction="#onMoveGroupUp" styleClass="btn, icon-btn" text="">
+                    <graphic>
+                        <FontIcon iconLiteral="mdi2a-arrow-up"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="Posunout skupinu výš"/>
+                    </tooltip>
+                </MFXButton>
+                <MFXButton minWidth="-Infinity" fx:id="moveGroupDownButton" onAction="#onMoveGroupDown" styleClass="btn, icon-btn" text="">
+                    <graphic>
+                        <FontIcon iconLiteral="mdi2a-arrow-down"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="Posunout skupinu níž"/>
+                    </tooltip>
+                </MFXButton>
+                <MFXButton minWidth="-Infinity" fx:id="deleteGroupButton" onAction="#onDeleteGroup"
+                           styleClass="btn, icon-btn, icon-btn-danger" text="">
+                    <graphic>
+                        <FontIcon iconLiteral="mdi2d-delete-outline"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="Smazat skupinu"/>
+                    </tooltip>
+                </MFXButton>
+            </HBox>
+            <VBox styleClass="card-inset">
+                <MFXTextField fx:id="groupFilterField" floatMode="DISABLED" maxWidth="1.7976931348623157E308"
+                              promptText="Filtrovat skupiny…">
+                    <leadingIcon>
+                        <FontIcon iconLiteral="mdi2f-filter-variant" iconSize="16"/>
+                    </leadingIcon>
+                </MFXTextField>
+            </VBox>
+            <ListView fx:id="groupList" styleClass="group-list" VBox.vgrow="ALWAYS">
+                <contextMenu>
+                    <ContextMenu>
+                        <items>
+                            <MenuItem onAction="#onAddGroup" text="Nová skupina…"/>
+                            <MenuItem fx:id="renameGroupMenuItem" onAction="#onRenameGroup" text="Přejmenovat…"/>
+                            <MenuItem fx:id="duplicateGroupMenuItem" onAction="#onDuplicateGroup"
+                                      text="Vytvořit kopii"/>
+                            <SeparatorMenuItem/>
+                            <MenuItem fx:id="groupToCatalogMenuItem" onAction="#onAddGroupToCatalog"
+                                      text="Převzít celou skupinu do katalogu…"/>
+                            <SeparatorMenuItem/>
+                            <MenuItem fx:id="deleteGroupMenuItem" onAction="#onDeleteGroup" text="Smazat skupinu"/>
+                        </items>
+                    </ContextMenu>
+                </contextMenu>
+            </ListView>
+        </VBox>
+
+        <!-- pathogens of the selected group -->
+        <VBox minWidth="420.0" styleClass="card">
+            <HBox styleClass="card-header">
+                <VBox alignment="CENTER_LEFT" minWidth="60.0" HBox.hgrow="ALWAYS">
+                    <Label fx:id="groupTitleLabel" styleClass="card-title" text="Skupina"/>
+                    <Label fx:id="groupSubtitleLabel" styleClass="card-subtitle" text="0 položek"/>
+                </VBox>
+                <MFXButton minWidth="-Infinity" fx:id="addItemButton" onAction="#onAddItem" styleClass="btn" text="Přidat">
+                    <graphic>
+                        <FontIcon iconLiteral="mdi2p-plus"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="Nová položka (podle vybrané)"/>
+                    </tooltip>
+                </MFXButton>
+                <MFXButton minWidth="-Infinity" fx:id="editItemButton" onAction="#onEditItem" styleClass="btn" text="Upravit">
+                    <graphic>
+                        <FontIcon iconLiteral="mdi2p-pencil-outline"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="Upravit položku (Enter nebo dvojklik)"/>
+                    </tooltip>
+                </MFXButton>
+                <MFXButton minWidth="-Infinity" fx:id="moveItemUpButton" onAction="#onMoveItemsUp" styleClass="btn, icon-btn" text="">
+                    <graphic>
+                        <FontIcon iconLiteral="mdi2a-arrow-up"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="Posunout výš"/>
+                    </tooltip>
+                </MFXButton>
+                <MFXButton minWidth="-Infinity" fx:id="moveItemDownButton" onAction="#onMoveItemsDown" styleClass="btn, icon-btn" text="">
+                    <graphic>
+                        <FontIcon iconLiteral="mdi2a-arrow-down"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="Posunout níž"/>
+                    </tooltip>
+                </MFXButton>
+                <MFXButton minWidth="-Infinity" fx:id="deleteItemButton" onAction="#onDeleteItems"
+                           styleClass="btn, icon-btn, icon-btn-danger" text="">
+                    <graphic>
+                        <FontIcon iconLiteral="mdi2d-delete-outline"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="Smazat vybrané položky (Delete)"/>
+                    </tooltip>
+                </MFXButton>
+                <MFXButton minWidth="-Infinity" fx:id="addToCatalogButton" onAction="#onAddToCatalog" styleClass="btn, btn-outline"
+                           text="Do katalogu">
+                    <graphic>
+                        <FontIcon iconLiteral="mdi2b-bookmark-plus-outline"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="Převzít vybrané položky (nebo celou skupinu) do katalogu"/>
+                    </tooltip>
+                    <HBox.margin>
+                        <Insets left="6.0"/>
+                    </HBox.margin>
+                </MFXButton>
+            </HBox>
+            <TableView fx:id="itemTable" VBox.vgrow="ALWAYS">
+                <columns>
+                    <TableColumn fx:id="indexColumn" maxWidth="70.0" minWidth="50.0" prefWidth="56.0" sortable="false"
+                                 text="#"/>
+                    <TableColumn fx:id="nameColumn" prefWidth="250.0" sortable="false" text="Název"/>
+                    <TableColumn fx:id="frequencyColumn" prefWidth="210.0" sortable="false" text="Frekvence"/>
+                    <TableColumn fx:id="stepColumn" prefWidth="90.0" sortable="false" text="Krok"/>
+                    <TableColumn fx:id="durationColumn" prefWidth="120.0" sortable="false" text="Délka"/>
+                </columns>
+                <columnResizePolicy>
+                    <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
+                </columnResizePolicy>
+                <contextMenu>
+                    <ContextMenu>
+                        <items>
+                            <MenuItem fx:id="addItemMenuItem" onAction="#onAddItem" text="Nová položka…"/>
+                            <MenuItem fx:id="editItemMenuItem" onAction="#onEditItem" text="Upravit…"/>
+                            <SeparatorMenuItem/>
+                            <MenuItem fx:id="itemsToCatalogMenuItem" onAction="#onAddToCatalog"
+                                      text="Převzít do katalogu…"/>
+                            <SeparatorMenuItem/>
+                            <MenuItem fx:id="deleteItemMenuItem" onAction="#onDeleteItems" text="Smazat"/>
+                        </items>
+                    </ContextMenu>
+                </contextMenu>
+            </TableView>
+        </VBox>
+    </SplitPane>
+</VBox>

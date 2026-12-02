@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import io.github.palexdev.materialfx.controls.MFXButton?>
+<?import io.github.palexdev.materialfx.controls.MFXTextField?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.control.ToggleGroup?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<!-- Form of one pathogen (one line of a group). -->
+<VBox prefWidth="520.0" styleClass="app-root, dialog-card" stylesheets="@../css/app.css"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="cz.jbenak.zapperdbmanager.ui.PathogenDialogController">
+
+    <fx:define>
+        <ToggleGroup fx:id="modeGroup"/>
+        <ToggleGroup fx:id="unitGroup"/>
+    </fx:define>
+
+    <HBox alignment="CENTER_LEFT" spacing="14.0" styleClass="dialog-header">
+        <StackPane styleClass="dialog-icon, dialog-icon-info">
+            <FontIcon iconLiteral="mdi2v-virus-outline" iconSize="22"/>
+        </StackPane>
+        <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+            <Label fx:id="titleLabel" styleClass="dialog-title" text="Položka"/>
+            <Label fx:id="subtitleLabel" styleClass="dialog-text" text="Skupina"/>
+        </VBox>
+    </HBox>
+
+    <MFXTextField fx:id="nameField" floatMode="BORDER" floatingText="Název" maxWidth="1.7976931348623157E308"/>
+
+    <VBox spacing="7.0">
+        <Label styleClass="form-label" text="FREKVENCE"/>
+        <HBox alignment="CENTER_LEFT" spacing="10.0">
+            <HBox styleClass="segmented">
+                <ToggleButton fx:id="constantToggle" selected="true" styleClass="segment" text="Konstantní"
+                              toggleGroup="$modeGroup"/>
+                <ToggleButton fx:id="rangeToggle" styleClass="segment" text="Rozsah (rozmítání)"
+                              toggleGroup="$modeGroup"/>
+            </HBox>
+            <Region HBox.hgrow="ALWAYS"/>
+            <HBox styleClass="segmented">
+                <ToggleButton fx:id="hzToggle" styleClass="segment" text="Hz" toggleGroup="$unitGroup"/>
+                <ToggleButton fx:id="khzToggle" selected="true" styleClass="segment" text="kHz"
+                              toggleGroup="$unitGroup"/>
+            </HBox>
+        </HBox>
+    </VBox>
+
+    <HBox alignment="CENTER_LEFT" spacing="10.0">
+        <MFXTextField fx:id="startField" floatMode="BORDER" floatingText="Od" maxWidth="1.7976931348623157E308"
+                      prefWidth="140.0" HBox.hgrow="ALWAYS"/>
+        <MFXTextField fx:id="endField" floatMode="BORDER" floatingText="Frekvence"
+                      maxWidth="1.7976931348623157E308" prefWidth="140.0" HBox.hgrow="ALWAYS"/>
+        <MFXTextField fx:id="stepField" floatMode="BORDER" floatingText="Krok" maxWidth="1.7976931348623157E308"
+                      prefWidth="110.0" HBox.hgrow="ALWAYS"/>
+        <MFXButton minWidth="-Infinity" fx:id="computeStepButton" onAction="#onComputeStep" styleClass="btn, icon-btn" text="">
+            <graphic>
+                <FontIcon iconLiteral="mdi2c-calculator-variant-outline"/>
+            </graphic>
+            <tooltip>
+                <Tooltip text="Dopočítat krok tak, aby rozsah proběhl za zadanou dobu (jeden krok za sekundu)"/>
+            </tooltip>
+        </MFXButton>
+    </HBox>
+
+    <VBox spacing="12.0">
+        <Label styleClass="form-label" text="DÉLKA"/>
+        <HBox alignment="CENTER_LEFT" spacing="10.0">
+            <MFXTextField fx:id="hoursField" floatMode="BORDER" floatingText="Hodiny"
+                          maxWidth="1.7976931348623157E308" prefWidth="120.0" HBox.hgrow="ALWAYS"/>
+            <MFXTextField fx:id="minsField" floatMode="BORDER" floatingText="Minuty"
+                          maxWidth="1.7976931348623157E308" prefWidth="120.0" HBox.hgrow="ALWAYS"/>
+            <MFXTextField fx:id="secsField" floatMode="BORDER" floatingText="Sekundy"
+                          maxWidth="1.7976931348623157E308" prefWidth="120.0" HBox.hgrow="ALWAYS"/>
+        </HBox>
+    </VBox>
+
+    <Label fx:id="messageLabel" styleClass="error-label" text="Chybová zpráva" wrapText="true"/>
+
+    <HBox alignment="CENTER_RIGHT" spacing="8.0">
+        <MFXButton minWidth="-Infinity" onAction="#onCancel" styleClass="btn, btn-outline" text="Zrušit"/>
+        <MFXButton minWidth="-Infinity" fx:id="confirmButton" onAction="#onConfirm" styleClass="btn, btn-primary" text="Uložit"/>
+    </HBox>
+</VBox>

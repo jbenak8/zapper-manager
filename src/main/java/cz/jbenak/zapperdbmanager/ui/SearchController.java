@@ -1,0 +1,293 @@
+package cz.jbenak.zapperdbmanager.ui;
+
+import cz.jbenak.zapperdbmanager.model.cafl.Program;
+import cz.jbenak.zapperdbmanager.model.cafl.Subprogram;
+import cz.jbenak.zapperdbmanager.model.etdfl.Group;
+import cz.jbenak.zapperdbmanager.model.etdfl.Pathogen;
+import cz.jbenak.zapperdbmanager.service.CatalogConverter;
+import cz.jbenak.zapperdbmanager.service.Formats;
+import cz.jbenak.zapperdbmanager.service.SearchService;
+import cz.jbenak.zapperdbmanager.service.SearchService.GroupHit;
+import cz.jbenak.zapperdbmanager.service.SearchService.ItemHit;
+import cz.jbenak.zapperdbmanager.service.SearchService.SearchResult;
+import javafx.beans.binding.Bindings;
+import javafx.beans.binding.BooleanBinding;
+import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.collections.ListChangeListener;
+import javafx.collections.ObservableList;
+import javafx.fxml.FXML;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SelectionMode;
+import javafx.scene.control.TreeItem;
+import javafx.scene.control.TreeTableColumn;
+import javafx.scene.control.TreeTableRow;
+import javafx.scene.control.TreeTableView;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
+
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+
+/**
+ * Controller of {@code search-view.fxml}: results of the search across all loaded files. Found groups and
+ * single items can be taken over into a catalog from here.
+ */
+public class SearchController {
+
+    /** Up to this number of groups the results are shown expanded. */
+    private static final int AUTO_EXPAND_LIMIT = 60;
+
+    /**
+     * Row of the result tree.
+     *
+     * @param group found group or program
+     * @param item  found item, {@code null} for the row of the group itself
+     */
+    private record Row(GroupHit group, ItemHit item) {
+
+        boolean isGroup() {
+            return item == null;
+        }
+    }
+
+    @FXML
+    private Label titleLabel;
+    @FXML
+    private Label summaryLabel;
+    @FXML
+    private Label selectionLabel;
+    @FXML
+    private TreeTableView<Row> resultTree;
+    @FXML
+    private TreeTableColumn<Row, String> nameColumn;
+    @FXML
+    private TreeTableColumn<Row, String> frequencyColumn;
+    @FXML
+    private TreeTableColumn<Row, String> durationColumn;
+    @FXML
+    private TreeTableColumn<Row, String> fileColumn;
+    @FXML
+    private Button openButton;
+    @FXML
+    private Button addToCatalogButton;
+    @FXML
+    private MenuItem addToCatalogMenuItem;
+    @FXML
+    private MenuItem openMenuItem;
+
+    private AppContext context;
+
+    @FXML
+    private void initialize() {
+        resultTree.setRoot(new TreeItem<>());
+        resultTree.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
+        resultTree.setPlaceholder(new Label("Nic nenalezeno. Zkuste jiný nebo kratší výraz."));
+
+        textColumn(nameColumn, row -> row.isGroup() ? row.group().name() : row.item().name());
+        textColumn(frequencyColumn, row -> row.isGroup() ? describeGroup(row.group()) : row.item().frequency());
+        textColumn(durationColumn, row -> row.isGroup() ? "" : row.item().duration());
+        textColumn(fileColumn, row -> row.group().document().getName());
+
+        resultTree.setRowFactory(tree -> {
+            TreeTableRow<Row> row = new TreeTableRow<>() {
+                @Override
+                protected void updateItem(Row item, boolean empty) {
+                    super.updateItem(item, empty);
+                    getStyleClass().remove("group-row");
+                    if (!empty && item != null && item.isGroup()) {
+                        getStyleClass().add("group-row");
+                    }
+                }
+            };
+            row.setOnMouseClicked(event -> {
+                if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && !row.isEmpty()
+                        && row.getItem() != null && !row.getItem().isGroup()) {
+                    onOpenSelected();
+                }
+            });
+            return row;
+        });
+        resultTree.setOnKeyPressed(event -> {
+            if (event.getCode() == KeyCode.ENTER) {
+                onOpenSelected();
+                event.consume();
+            }
+        });
+
+        ObservableList<TreeItem<Row>> selected = resultTree.getSelectionModel().getSelectedItems();
+        BooleanBinding nothingSelected = Bindings.isEmpty(selected);
+        BooleanBinding notSingle = Bindings.size(selected).isNotEqualTo(1);
+        addToCatalogButton.disableProperty().bind(nothingSelected);
+        addToCatalogMenuItem.disableProperty().bind(nothingSelected);
+        openButton.disableProperty().bind(notSingle);
+        openMenuItem.disableProperty().bind(notSingle);
+        selected.addListener((ListChangeListener<TreeItem<Row>>) change -> updateSelectionLabel());
+        updateSelectionLabel();
+    }
+
+    private static void textColumn(TreeTableColumn<Row, String> column, Function<Row, String> text) {
+        column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(
+                cell.getValue() == null || cell.getValue().getValue() == null ? "" : text.apply(cell.getValue().getValue())));
+    }
+
+    private static String describeGroup(GroupHit hit) {
+        boolean program = hit.group() instanceof Program;
+        String total = program
+                ? Formats.plural(hit.totalItems(), "podprogram", "podprogramy", "podprogramů")
+                : Formats.plural(hit.totalItems(), "položka", "položky", "položek");
+        if (hit.nameMatched() || hit.items().size() == hit.totalItems()) {
+            return (program ? "celý program  •  " : "celá skupina  •  ") + total;
+        }
+        return Formats.plural(hit.items().size(), "shoda", "shody", "shod") + " z " + Formats.count(hit.totalItems());
+    }
+
+    void init(AppContext context) {
+        this.context = context;
+    }
+
+    /**
+     * Shows the given result of a search.
+     */
+    void show(SearchResult result) {
+        titleLabel.setText("Výsledky hledání „" + result.query().strip() + "“");
+        if (result.isEmpty()) {
+            summaryLabel.setText("Nic nenalezeno v žádném z načtených souborů.");
+        } else {
+            summaryLabel.setText("Nalezeno: " + Formats.plural(result.groups().size(), "skupina", "skupiny", "skupin")
+                    + "  •  " + Formats.plural(result.itemCount(), "položka", "položky", "položek")
+                    + "  •  " + Formats.plural(result.fileCount(), "soubor", "soubory", "souborů"));
+        }
+        boolean expand = result.groups().size() <= AUTO_EXPAND_LIMIT;
+        List<TreeItem<Row>> groupItems = new ArrayList<>(result.groups().size());
+        for (GroupHit hit : result.groups()) {
+            TreeItem<Row> groupItem = new TreeItem<>(new Row(hit, null));
+            List<TreeItem<Row>> children = new ArrayList<>(hit.items().size());
+            for (ItemHit item : hit.items()) {
+                children.add(new TreeItem<>(new Row(hit, item)));
+            }
+            groupItem.getChildren().setAll(children);
+            groupItem.setExpanded(expand);
+            groupItems.add(groupItem);
+        }
+        resultTree.getSelectionModel().clearSelection();
+        resultTree.getRoot().getChildren().setAll(groupItems);
+        resultTree.scrollTo(0);
+    }
+
+    private void updateSelectionLabel() {
+        int groups = 0;
+        int items = 0;
+        for (TreeItem<Row> selected : resultTree.getSelectionModel().getSelectedItems()) {
+            if (selected == null || selected.getValue() == null) {
+                continue;
+            }
+            if (selected.getValue().isGroup()) {
+                groups++;
+            } else {
+                items++;
+            }
+        }
+        if (groups == 0 && items == 0) {
+            selectionLabel.setText("Označte skupiny nebo jednotlivé položky (i více najednou pomocí Ctrl a Shift) "
+                    + "a převezměte je do katalogu.");
+        } else {
+            selectionLabel.setText("Vybráno: " + Formats.plural(groups, "celá skupina", "celé skupiny", "celých skupin")
+                    + "  •  " + Formats.plural(items, "jednotlivá položka", "jednotlivé položky", "jednotlivých položek"));
+        }
+    }
+
+    @FXML
+    private void onExpandAll() {
+        setExpanded(true);
+    }
+
+    @FXML
+    private void onCollapseAll() {
+        setExpanded(false);
+    }
+
+    private void setExpanded(boolean expanded) {
+        resultTree.getSelectionModel().clearSelection();
+        for (TreeItem<Row> item : resultTree.getRoot().getChildren()) {
+            item.setExpanded(expanded);
+        }
+    }
+
+    /**
+     * Shows the selected row in the editor of its file.
+     */
+    @FXML
+    private void onOpenSelected() {
+        TreeItem<Row> selected = resultTree.getSelectionModel().getSelectedItem();
+        if (selected == null || selected.getValue() == null) {
+            return;
+        }
+        Row row = selected.getValue();
+        context.navigate(row.group().document(), row.group().groupIndex(),
+                row.isGroup() ? -1 : row.item().itemIndex());
+    }
+
+    /**
+     * Takes the selection over into a catalog: a selected group row means the whole group, selected item rows
+     * mean just those items (kept under the name of their group).
+     */
+    @FXML
+    private void onAddToCatalog() {
+        // identity maps: hits are told apart by the object, not by (expensive, value based) equals
+        List<GroupHit> order = new ArrayList<>();
+        Map<GroupHit, List<ItemHit>> chosen = new IdentityHashMap<>();
+        Map<GroupHit, Boolean> whole = new IdentityHashMap<>();
+        for (TreeItem<Row> selected : resultTree.getSelectionModel().getSelectedItems()) {
+            if (selected == null || selected.getValue() == null) {
+                continue;
+            }
+            Row row = selected.getValue();
+            List<ItemHit> items = chosen.get(row.group());
+            if (items == null) {
+                items = new ArrayList<>();
+                chosen.put(row.group(), items);
+                order.add(row.group());
+            }
+            if (row.isGroup()) {
+                whole.put(row.group(), Boolean.TRUE);
+            } else {
+                items.add(row.item());
+            }
+        }
+        List<Group> blocks = new ArrayList<>();
+        for (GroupHit hit : order) {
+            blocks.add(toBlock(hit, whole.containsKey(hit) ? null : chosen.get(hit)));
+        }
+        context.addToCatalog(blocks);
+    }
+
+    /**
+     * @param items chosen items or {@code null} for the whole group
+     */
+    private static Group toBlock(GroupHit hit, List<ItemHit> items) {
+        if (hit.group() instanceof Program program) {
+            if (items == null) {
+                return CatalogConverter.toGroup(program);
+            }
+            List<Subprogram> subprograms = new ArrayList<>();
+            for (ItemHit item : items) {
+                subprograms.add((Subprogram) item.item());
+            }
+            return CatalogConverter.toGroup(program, subprograms);
+        }
+        Group group = (Group) hit.group();
+        if (items == null) {
+            return CatalogConverter.copyOf(group);
+        }
+        List<Pathogen> pathogens = new ArrayList<>();
+        for (ItemHit item : items) {
+            pathogens.add((Pathogen) item.item());
+        }
+        return CatalogConverter.groupOf(group.getName(), pathogens);
+    }
+}

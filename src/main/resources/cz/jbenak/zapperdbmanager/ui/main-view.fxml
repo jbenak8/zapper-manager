@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import io.github.palexdev.materialfx.controls.MFXButton?>
+<?import io.github.palexdev.materialfx.controls.MFXProgressSpinner?>
+<?import io.github.palexdev.materialfx.controls.MFXTextField?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane fx:id="root" prefHeight="820.0" prefWidth="1360.0" styleClass="app-root" stylesheets="@../css/app.css"
+            xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="cz.jbenak.zapperdbmanager.ui.MainController">
+
+    <!-- ============================== header: brand, search, file actions ============================== -->
+    <top>
+        <HBox alignment="CENTER_LEFT" spacing="6.0" styleClass="app-header">
+            <StackPane styleClass="brand-logo">
+                <FontIcon iconLiteral="mdi2s-sine-wave" iconSize="22"/>
+            </StackPane>
+            <VBox alignment="CENTER_LEFT" minWidth="-Infinity">
+                <HBox.margin>
+                    <Insets left="6.0" right="22.0"/>
+                </HBox.margin>
+                <Label styleClass="brand-title" text="Zapper DB Manager"/>
+                <Label styleClass="brand-subtitle" text="Správce frekvenčních souborů"/>
+            </VBox>
+
+            <MFXTextField fx:id="searchField" floatMode="DISABLED" maxWidth="620.0" minWidth="220.0" prefWidth="460.0"
+                          promptText="Hledat ve všech načtených souborech…  (Ctrl+F)" styleClass="search-field"
+                          HBox.hgrow="ALWAYS">
+                <leadingIcon>
+                    <FontIcon iconLiteral="mdi2m-magnify" iconSize="18"/>
+                </leadingIcon>
+                <trailingIcon>
+                    <FontIcon fx:id="clearSearchIcon" iconLiteral="mdi2c-close-circle-outline" iconSize="17"
+                              onMouseClicked="#onClearSearch" styleClass="clear-icon"/>
+                </trailingIcon>
+            </MFXTextField>
+            <MFXButton minWidth="-Infinity" fx:id="resultsButton" onAction="#onShowResults" styleClass="btn, btn-outline"
+                       text="Zpět na výsledky">
+                <graphic>
+                    <FontIcon iconLiteral="mdi2a-arrow-left"/>
+                </graphic>
+            </MFXButton>
+
+            <Region HBox.hgrow="ALWAYS"/>
+
+            <MFXButton minWidth="-Infinity" onAction="#onOpenFolder" styleClass="btn" text="Otevřít složku">
+                <graphic>
+                    <FontIcon iconLiteral="mdi2f-folder-open-outline"/>
+                </graphic>
+                <tooltip>
+                    <Tooltip text="Načte všechny soubory frekvencí ze složky (Ctrl+O)"/>
+                </tooltip>
+            </MFXButton>
+            <MFXButton minWidth="-Infinity" onAction="#onOpenFiles" styleClass="btn" text="Otevřít soubor">
+                <graphic>
+                    <FontIcon iconLiteral="mdi2f-file-document-outline"/>
+                </graphic>
+                <tooltip>
+                    <Tooltip text="Přidá jeden nebo více souborů"/>
+                </tooltip>
+            </MFXButton>
+            <MFXButton minWidth="-Infinity" onAction="#onNewCatalog" styleClass="btn, btn-primary" text="Nový katalog">
+                <graphic>
+                    <FontIcon iconLiteral="mdi2b-bookmark-plus-outline"/>
+                </graphic>
+                <tooltip>
+                    <Tooltip text="Vytvoří vlastní katalog skupin a patogenů (Ctrl+N)"/>
+                </tooltip>
+            </MFXButton>
+            <Region styleClass="header-separator">
+                <HBox.margin>
+                    <Insets left="8.0" right="8.0"/>
+                </HBox.margin>
+            </Region>
+            <MFXButton minWidth="-Infinity" fx:id="saveButton" onAction="#onSave" styleClass="btn" text="Uložit">
+                <graphic>
+                    <FontIcon iconLiteral="mdi2c-content-save-outline"/>
+                </graphic>
+                <tooltip>
+                    <Tooltip text="Uloží zobrazený soubor (Ctrl+S)"/>
+                </tooltip>
+            </MFXButton>
+            <MFXButton minWidth="-Infinity" fx:id="saveAsButton" onAction="#onSaveAs" styleClass="btn, icon-btn" text="">
+                <graphic>
+                    <FontIcon iconLiteral="mdi2e-export-variant"/>
+                </graphic>
+                <tooltip>
+                    <Tooltip text="Uložit zobrazený soubor jako…"/>
+                </tooltip>
+            </MFXButton>
+            <MFXButton minWidth="-Infinity" fx:id="saveAllButton" onAction="#onSaveAll" styleClass="btn, icon-btn" text="">
+                <graphic>
+                    <FontIcon iconLiteral="mdi2c-content-save-all-outline"/>
+                </graphic>
+                <tooltip>
+                    <Tooltip text="Uložit všechny změněné soubory (Ctrl+Shift+S)"/>
+                </tooltip>
+            </MFXButton>
+        </HBox>
+    </top>
+
+    <!-- ===================================== sidebar: loaded files ===================================== -->
+    <left>
+        <VBox minWidth="240.0" prefWidth="318.0" styleClass="sidebar">
+            <HBox alignment="CENTER_LEFT" styleClass="sidebar-header">
+                <Label styleClass="section-title" text="NAČTENÉ SOUBORY"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="fileCountLabel" styleClass="count-badge" text="0"/>
+            </HBox>
+            <ListView fx:id="fileList" styleClass="file-list" VBox.vgrow="ALWAYS"/>
+            <VBox spacing="5.0" styleClass="catalog-box">
+                <Label styleClass="section-title" text="CÍLOVÝ KATALOG"/>
+                <HBox alignment="CENTER_LEFT" spacing="7.0">
+                    <FontIcon iconLiteral="mdi2b-bookmark" iconSize="17"/>
+                    <Label fx:id="targetCatalogLabel" styleClass="catalog-name" text="Není zvolen"/>
+                </HBox>
+                <Label styleClass="hint" text="Sem se přebírají skupiny a položky nalezené v ostatních souborech."
+                       wrapText="true"/>
+            </VBox>
+        </VBox>
+    </left>
+
+    <!-- ================================ content: editors, search, welcome ================================ -->
+    <center>
+        <StackPane>
+            <VBox fx:id="welcomePane" styleClass="empty-state">
+                <StackPane styleClass="empty-icon">
+                    <FontIcon iconLiteral="mdi2f-folder-search-outline" iconSize="46"/>
+                </StackPane>
+                <Label styleClass="empty-title" text="Začněte otevřením složky se soubory frekvencí">
+                    <VBox.margin>
+                        <Insets top="10.0"/>
+                    </VBox.margin>
+                </Label>
+                <Label maxWidth="520.0" styleClass="empty-text"
+                       text="Všechny rozpoznané soubory se zobrazí v seznamu vlevo. Můžete je procházet, upravovat, hledat napříč všemi najednou a nalezené skupiny či položky přebírat do vlastního katalogu. Soubory lze do okna také přetáhnout myší."
+                       wrapText="true"/>
+                <HBox alignment="CENTER" spacing="10.0">
+                    <VBox.margin>
+                        <Insets top="12.0"/>
+                    </VBox.margin>
+                    <MFXButton minWidth="-Infinity" onAction="#onOpenFolder" styleClass="btn, btn-primary" text="Otevřít složku">
+                        <graphic>
+                            <FontIcon iconLiteral="mdi2f-folder-open-outline"/>
+                        </graphic>
+                    </MFXButton>
+                    <MFXButton minWidth="-Infinity" onAction="#onNewCatalog" styleClass="btn, btn-outline" text="Nový katalog">
+                        <graphic>
+                            <FontIcon iconLiteral="mdi2b-bookmark-plus-outline"/>
+                        </graphic>
+                    </MFXButton>
+                </HBox>
+            </VBox>
+
+            <fx:include fx:id="etdflEditor" source="etdfl-editor.fxml"/>
+            <fx:include fx:id="caflEditor" source="cafl-editor.fxml"/>
+            <fx:include fx:id="searchView" source="search-view.fxml"/>
+
+            <VBox fx:id="loadingOverlay" styleClass="loading-overlay" visible="false">
+                <MFXProgressSpinner prefHeight="44.0" prefWidth="44.0"/>
+                <Label styleClass="empty-text" text="Načítám soubory…"/>
+            </VBox>
+        </StackPane>
+    </center>
+
+    <!-- ========================================== status bar ========================================== -->
+    <bottom>
+        <HBox styleClass="status-bar">
+            <Label fx:id="statusLabel" text="Připraveno"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="summaryLabel"/>
+        </HBox>
+    </bottom>
+</BorderPane>
