@@ -9,6 +9,8 @@ import cz.jbenak.zapperdbmanager.service.CatalogService;
 import cz.jbenak.zapperdbmanager.service.CategoryFilter;
 import cz.jbenak.zapperdbmanager.service.Formats;
 import cz.jbenak.zapperdbmanager.service.InfoProvider;
+import cz.jbenak.zapperdbmanager.service.LookupService;
+import cz.jbenak.zapperdbmanager.service.LookupSettings;
 import cz.jbenak.zapperdbmanager.service.PreferredInfoProvider;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
@@ -39,8 +41,6 @@ public final class AppContext {
 
     /** Separates the title of a source of information from its address in the stored text. */
     private static final String SOURCE_SEPARATOR = "\n";
-    /** Name of the setting holding the key of the Claude API. */
-    private static final String API_KEY_SETTING = "claude.api.key";
 
     private final Workspace workspace;
     private final Supplier<Window> window;
@@ -48,6 +48,7 @@ public final class AppContext {
     private final Navigator navigator;
     private final AnnotationService annotations;
     private final PreferredInfoProvider infoProvider;
+    private final LookupSettings lookupSettings;
     private final ObjectProperty<CategoryFilter> categoryFilter =
             new SimpleObjectProperty<>(this, "categoryFilter", CategoryFilter.ALL);
     private Consumer<String> browser = address -> {
@@ -61,7 +62,8 @@ public final class AppContext {
         this.navigator = navigator;
         this.annotations = annotations;
         this.infoProvider = infoProvider;
-        infoProvider.setApiKey(annotations.getSetting(API_KEY_SETTING));
+        this.lookupSettings = new LookupSettings(annotations);
+        infoProvider.setModel(lookupSettings.createProvider());
     }
 
     public Workspace workspace() {
@@ -142,10 +144,7 @@ public final class AppContext {
      * Opens the address of a stored source in the web browser; only web addresses are opened.
      */
     public void openSource(String source) {
-        String address = sourceAddress(source);
-        if (address != null && address.startsWith("https://")) {
-            browser.accept(address);
-        }
+        browse(sourceAddress(source));
     }
 
     // ------------------------------------------------------------------------------------------------ dialogs
@@ -167,20 +166,29 @@ public final class AppContext {
     }
 
     /**
-     * @return key of the Claude API used for looking information up, {@code null} when Wikipedia is used.
+     * @return which service information is looked up with, including the stored keys and models.
      */
-    public String getApiKey() {
-        return annotations.getSetting(API_KEY_SETTING);
+    public LookupSettings lookupSettings() {
+        return lookupSettings;
     }
 
     /**
-     * Stores the key of the Claude API and starts using it; a blank key switches back to Wikipedia.
+     * Stores the choice of the service looking information up and starts using it; a service without its
+     * key leaves the lookups to Wikipedia.
      */
-    public void applyApiKey(String apiKey) {
-        annotations.setSetting(API_KEY_SETTING, apiKey);
-        infoProvider.setApiKey(apiKey);
-        status(infoProvider.usesClaude() ? "Informace se dohledávají pomocí modelu Claude."
-                : "Informace se dohledávají ve Wikipedii.");
+    public void applyLookup(LookupService service, String apiKey, String model) {
+        lookupSettings.store(service, apiKey, model);
+        infoProvider.setModel(lookupSettings.createProvider());
+        status("Informace se dohledávají pomocí: " + lookupSettings.service().getLabel());
+    }
+
+    /**
+     * Opens the given address in the web browser; only web addresses are opened.
+     */
+    public void browse(String address) {
+        if (address != null && address.startsWith("https://")) {
+            browser.accept(address);
+        }
     }
 
     /**

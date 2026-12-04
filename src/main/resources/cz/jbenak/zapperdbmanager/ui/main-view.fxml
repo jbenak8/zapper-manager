@@ -62,7 +62,7 @@
                     <FontIcon iconLiteral="mdi2c-cog-outline"/>
                 </graphic>
                 <tooltip>
-                    <Tooltip text="Zdroj informací o názvech (Wikipedie nebo Claude API)"/>
+                    <Tooltip text="Zdroj informací o názvech (Wikipedie nebo jazykový model)"/>
                 </tooltip>
             </MFXButton>
             <MFXButton minWidth="-Infinity" fx:id="resultsButton" onAction="#onShowResults" styleClass="btn, btn-outline"

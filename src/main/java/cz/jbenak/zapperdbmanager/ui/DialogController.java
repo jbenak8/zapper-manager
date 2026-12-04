@@ -40,6 +40,15 @@ public abstract class DialogController {
     }
 
     /**
+     * Resizes the dialog after its texts changed, so that longer ones are shown whole.
+     */
+    protected void fitToContent() {
+        if (stage != null) {
+            stage.sizeToScene();
+        }
+    }
+
+    /**
      * Called when the user presses Enter anywhere in the dialog.
      */
     protected void onDefaultAction() {

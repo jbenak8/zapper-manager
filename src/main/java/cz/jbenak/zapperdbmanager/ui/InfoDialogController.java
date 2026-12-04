@@ -92,14 +92,14 @@ public class InfoDialogController extends DialogController {
         if (annotation != null && annotation.hasInfo()) {
             infoArea.setText(annotation.getInfo());
             showSource(annotation.getInfoSource());
-            statusLabel.setText("Uložené informace. Tlačítkem Dohledat je načtete znovu.");
+            setStatus("Uložené informace. Tlačítkem Dohledat je načtete znovu.");
             return;
         }
         Optional<AnnotationRow> known = context.annotations().findKnown(name).filter(row -> row.info() != null);
         if (known.isPresent()) {
             infoArea.setText(known.get().info());
             showSource(known.get().infoSource());
-            statusLabel.setText("Použity informace uložené dříve u stejného názvu (soubor "
+            setStatus("Použity informace uložené dříve u stejného názvu (soubor "
                     + known.get().fileName() + "). Uložením je přiřadíte i tomuto řádku.");
             suggest(context.annotations().findCategory(known.get().categoryId()), "podle dříve uloženého řádku");
             return;
@@ -154,12 +154,12 @@ public class InfoDialogController extends DialogController {
     private void startLookup() {
         String term = termField.getText() == null ? "" : termField.getText().strip();
         if (term.isEmpty()) {
-            statusLabel.setText("Zadejte hledaný výraz.");
+            setStatus("Zadejte hledaný výraz.");
             return;
         }
         int ticket = ++lookups;
         setBusy(true);
-        statusLabel.setText("Hledám „" + term + "“…");
+        setStatus("Hledám „" + term + "“…");
         List<String> categories = context.annotations().getCategories().stream().map(Category::name).toList();
         Task<Optional<InfoResult>> task = new Task<>() {
             @Override
@@ -177,7 +177,7 @@ public class InfoDialogController extends DialogController {
             if (ticket == lookups) {
                 setBusy(false);
                 Throwable error = task.getException();
-                statusLabel.setText("Vyhledání se nezdařilo (" + (error == null || error.getMessage() == null
+                setStatus("Vyhledání se nezdařilo (" + (error == null || error.getMessage() == null
                         ? "neznámá chyba" : error.getMessage()) + "). Zkontrolujte připojení k internetu.");
             }
         });
@@ -187,7 +187,7 @@ public class InfoDialogController extends DialogController {
     }
 
     private void showNothingFound(String term) {
-        statusLabel.setText("Pro výraz „" + term + "“ se nic nenašlo. Zkuste jej upřesnit (rozepsat zkratku, "
+        setStatus("Pro výraz „" + term + "“ se nic nenašlo. Zkuste jej upřesnit (rozepsat zkratku, "
                 + "použít odborný název), nebo text napište sami.");
         suggestFromText(null);
     }
@@ -195,7 +195,7 @@ public class InfoDialogController extends DialogController {
     private void showFound(InfoResult found) {
         infoArea.setText(found.summary());
         showSource(AppContext.source(found.sourceTitle(), found.sourceUrl()));
-        statusLabel.setText(found.note() != null ? found.note() : "Nalezeno. Text můžete před uložením upravit.");
+        setStatus(found.note() != null ? found.note() : "Nalezeno. Text můžete před uložením upravit.");
         // the source may propose the category itself (a language model does); otherwise guess from the text
         Category proposed = context.annotations().findCategoryByName(found.suggestedCategory());
         if (proposed != null) {
@@ -206,12 +206,21 @@ public class InfoDialogController extends DialogController {
     }
 
     /**
-     * Lets the user choose between Wikipedia and a Claude model (API key).
+     * Lets the user choose between Wikipedia and a language model (API key).
      */
     @FXML
     private void onOpenSettings() {
         context.openLookupSettings(getStage());
         providerHintLabel.setText(context.infoProvider().describe());
+        fitToContent();
+    }
+
+    /**
+     * Shows how the lookup went; the dialog grows when the text needs more lines.
+     */
+    private void setStatus(String text) {
+        statusLabel.setText(text);
+        fitToContent();
     }
 
     @FXML

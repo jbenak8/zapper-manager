@@ -38,7 +38,7 @@
                     <FontIcon iconLiteral="mdi2m-magnify"/>
                 </graphic>
                 <tooltip>
-                    <Tooltip text="Vyhledá výraz ve Wikipedii (česky, pak anglicky)"/>
+                    <Tooltip text="Vyhledá výraz ve zvoleném zdroji informací"/>
                 </tooltip>
             </MFXButton>
         </HBox>

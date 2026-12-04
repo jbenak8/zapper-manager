@@ -1,54 +1,42 @@
 package cz.jbenak.zapperdbmanager.service;
 
 import java.io.IOException;
-import java.net.URI;
 import java.util.List;
 import java.util.Optional;
 
 /**
- * Chooses the source of information: the Claude model when an API key is set, otherwise Wikipedia. Wikipedia
- * also steps in when the model does not know the name or the paid service fails.
+ * Chooses the source of information: a language model when one is set, otherwise Wikipedia. Wikipedia also
+ * steps in when the model does not know the name or its service fails.
  */
 public final class PreferredInfoProvider implements InfoProvider {
 
     private final InfoProvider encyclopedia;
-    private final URI claudeEndpoint;
-    private volatile String apiKey;
+    private volatile InfoProvider model;
 
     public PreferredInfoProvider(InfoProvider encyclopedia) {
-        this(encyclopedia, null);
-    }
-
-    /**
-     * @param claudeEndpoint address of the Claude API replaced in tests, {@code null} for the real one
-     */
-    PreferredInfoProvider(InfoProvider encyclopedia, URI claudeEndpoint) {
         this.encyclopedia = encyclopedia;
-        this.claudeEndpoint = claudeEndpoint;
     }
 
     /**
-     * Sets the key of the Claude API; {@code null} or a blank text switches to Wikipedia only.
+     * Sets the model service asked first; {@code null} switches to Wikipedia only.
      */
-    public void setApiKey(String apiKey) {
-        this.apiKey = apiKey == null || apiKey.isBlank() ? null : apiKey.strip();
+    public void setModel(InfoProvider model) {
+        this.model = model;
     }
 
-    public boolean usesClaude() {
-        return apiKey != null;
+    public boolean usesModel() {
+        return model != null;
     }
 
     @Override
     public Optional<InfoResult> lookup(String term, List<String> categories)
             throws IOException, InterruptedException {
-        String key = apiKey;
-        if (key == null) {
+        InfoProvider asked = model;
+        if (asked == null) {
             return encyclopedia.lookup(term, categories);
         }
-        InfoProvider claude = claudeEndpoint == null ? new ClaudeInfoProvider(key)
-                : new ClaudeInfoProvider(key, claudeEndpoint);
         try {
-            Optional<InfoResult> answer = claude.lookup(term, categories);
+            Optional<InfoResult> answer = asked.lookup(term, categories);
             if (answer.isPresent()) {
                 return answer;
             }
@@ -67,6 +55,7 @@ public final class PreferredInfoProvider implements InfoProvider {
 
     @Override
     public String describe() {
-        return apiKey == null ? encyclopedia.describe() : new ClaudeInfoProvider(apiKey).describe();
+        InfoProvider asked = model;
+        return asked == null ? encyclopedia.describe() : asked.describe();
     }
 }

@@ -3,7 +3,6 @@ package cz.jbenak.zapperdbmanager.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
@@ -34,28 +33,6 @@ public final class ClaudeInfoProvider implements InfoProvider {
     private static final String API_VERSION = "2026-10-21";
     /** Room for the reasoning of the model and the short answer; only produced tokens are paid. */
     private static final int MAX_TOKENS = 4096;
-    /** Value of the category field meaning that no category fits. */
-    static final String NO_CATEGORY = "nezařazeno";
-    /** Fields of the structured answer of the model. */
-    private static final String FIELD_KNOWN = "known";
-    private static final String FIELD_SUMMARY = "summary";
-    private static final String FIELD_CATEGORY = "category";
-
-    private static final String SYSTEM_PROMPT = """
-            Pomáháš v aplikaci pro správu souborů frekvenčních programů. Dostaneš název jedné položky takového \
-            souboru: obvykle jde o patogen (vir, bakterii, parazita, plíseň), toxin, nemoc či zdravotní potíž, \
-            orgán nebo program na podporu organismu. Názvy bývají psané bez diakritiky, velkými písmeny, zkrácené, \
-            psané dohromady nebo doplněné číslem.
-
-            Urči, co název označuje, a napiš o tom česky jednu až dvě věcné encyklopedické věty. Vzor stylu: \
-            „Adenoviry (čeleď Adenoviridae) jsou běžné neobalené viry s dvouřetězcovou DNA, které nejčastěji \
-            způsobují mírná respirační onemocnění, záněty spojivek nebo střevní potíže.“ Popisuj jen to, co název \
-            označuje; nepiš o frekvencích, přístroji ani o léčbě a nedávej zdravotní doporučení.
-
-            Zařaď název do jedné z nabídnutých kategorií. Když žádná nesedí, použij hodnotu „nezařazeno“.
-
-            Pokud název nejde rozumně určit (kód přístroje, nic neříkající zkratka), nastav known na false, \
-            summary nech prázdné a nic si nedomýšlej.""";
 
     private final String apiKey;
     private final URI endpoint;
@@ -117,30 +94,17 @@ public final class ClaudeInfoProvider implements InfoProvider {
         ObjectNode root = mapper.createObjectNode();
         root.put("model", MODEL);
         root.put("max_tokens", MAX_TOKENS);
-        root.put("system", SYSTEM_PROMPT);
+        root.put("system", ModelAnswers.SYSTEM_PROMPT);
         ObjectNode message = root.putArray("messages").addObject();
         message.put("role", "user");
-        message.put("content", "Název: " + term.strip() + "\nKategorie: " + String.join(", ", categories));
+        message.put("content", ModelAnswers.question(term, categories));
 
         ObjectNode outputConfig = root.putObject("output_config");
         // a short factual answer needs little deliberation
         outputConfig.put("effort", "low");
         ObjectNode format = outputConfig.putObject("format");
         format.put("type", "json_schema");
-        ObjectNode schema = format.putObject("schema");
-        schema.put("type", "object");
-        ObjectNode properties = schema.putObject("properties");
-        properties.putObject(FIELD_KNOWN).put("type", "boolean")
-                .put("description", "true, pokud je zřejmé, co název označuje");
-        properties.putObject(FIELD_SUMMARY).put("type", "string")
-                .put("description", "jedna až dvě české věty o tom, co název označuje");
-        ObjectNode category = properties.putObject(FIELD_CATEGORY);
-        category.put("type", "string");
-        ArrayNode choices = category.putArray("enum");
-        categories.forEach(choices::add);
-        choices.add(NO_CATEGORY);
-        schema.putArray("required").add(FIELD_KNOWN).add(FIELD_SUMMARY).add(FIELD_CATEGORY);
-        schema.put("additionalProperties", false);
+        ModelAnswers.describeAnswer(format.putObject("schema"), categories);
         return root.toString();
     }
 
@@ -162,10 +126,10 @@ public final class ClaudeInfoProvider implements InfoProvider {
         }
         String stopReason = root.path("stop_reason").asText("");
         if ("refusal".equals(stopReason)) {
-            throw new IOException("Model na tento dotaz odmítl odpovědět.");
+            throw new IOException(ModelAnswers.REFUSED);
         }
         if ("max_tokens".equals(stopReason)) {
-            throw new IOException("Odpověď modelu byla zkrácena a nelze ji použít.");
+            throw new IOException(ModelAnswers.TRUNCATED);
         }
         // the answer may be preceded by blocks with the reasoning of the model: read the text blocks only
         StringBuilder text = new StringBuilder();
@@ -174,19 +138,7 @@ public final class ClaudeInfoProvider implements InfoProvider {
                 text.append(block.path("text").asText(""));
             }
         }
-        JsonNode answer;
-        try {
-            answer = mapper.readTree(text.toString());
-        } catch (JsonProcessingException e) {
-            throw new IOException("Odpovědi modelu nelze porozumět.", e);
-        }
-        String summary = answer.path(FIELD_SUMMARY).asText("").strip();
-        if (!answer.path(FIELD_KNOWN).asBoolean(false) || summary.isEmpty()) {
-            return Optional.empty();
-        }
-        String category = answer.path(FIELD_CATEGORY).asText("");
-        return Optional.of(new InfoResult(summary, "Vygenerováno modelem " + MODEL_NAME, null,
-                categories.contains(category) ? category : null, null));
+        return ModelAnswers.read(mapper, text.toString(), categories, ModelAnswers.GENERATED_BY + MODEL_NAME);
     }
 
     private static String errorMessage(int status, String detail) {

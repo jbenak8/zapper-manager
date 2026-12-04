@@ -103,6 +103,8 @@ public final class Dialogs {
 
         configure.accept(controller);
         stage.setOnShown(event -> {
+            // wrapped texts get their real height only once the styles are applied
+            stage.sizeToScene();
             if (owner != null) {
                 stage.setX(owner.getX() + (owner.getWidth() - stage.getWidth()) / 2);
                 stage.setY(owner.getY() + (owner.getHeight() - stage.getHeight()) / 2);
