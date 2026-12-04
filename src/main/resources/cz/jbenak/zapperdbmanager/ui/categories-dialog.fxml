@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import io.github.palexdev.materialfx.controls.MFXButton?>
+<?import io.github.palexdev.materialfx.controls.MFXTextField?>
+<?import javafx.scene.control.ColorPicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<!-- Editor of the list of categories kept in the program database. -->
+<VBox prefWidth="600.0" styleClass="app-root, dialog-card" stylesheets="@../css/app.css"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="cz.jbenak.zapperdbmanager.ui.CategoriesDialogController">
+
+    <HBox alignment="CENTER_LEFT" spacing="14.0" styleClass="dialog-header">
+        <StackPane styleClass="dialog-icon, dialog-icon-info">
+            <FontIcon iconLiteral="mdi2s-shape-outline" iconSize="22"/>
+        </StackPane>
+        <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+            <Label styleClass="dialog-title" text="Kategorie"/>
+            <Label styleClass="dialog-text" wrapText="true"
+                   text="Barevné označení řádků. Seznam je uložen v databázi programu, ne v souborech frekvencí."/>
+        </VBox>
+    </HBox>
+
+    <HBox spacing="16.0">
+        <VBox spacing="8.0" HBox.hgrow="ALWAYS">
+            <ListView fx:id="categoryList" prefHeight="300.0" styleClass="details-list, category-list"/>
+            <HBox alignment="CENTER_LEFT" spacing="2.0">
+                <MFXButton minWidth="-Infinity" onAction="#onAdd" styleClass="btn, btn-outline" text="Nová kategorie">
+                    <graphic>
+                        <FontIcon iconLiteral="mdi2p-plus"/>
+                    </graphic>
+                </MFXButton>
+                <Region HBox.hgrow="ALWAYS"/>
+                <MFXButton fx:id="moveUpButton" minWidth="-Infinity" onAction="#onMoveUp" styleClass="btn, icon-btn"
+                           text="">
+                    <graphic>
+                        <FontIcon iconLiteral="mdi2a-arrow-up"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="Posunout výš"/>
+                    </tooltip>
+                </MFXButton>
+                <MFXButton fx:id="moveDownButton" minWidth="-Infinity" onAction="#onMoveDown"
+                           styleClass="btn, icon-btn" text="">
+                    <graphic>
+                        <FontIcon iconLiteral="mdi2a-arrow-down"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="Posunout níž"/>
+                    </tooltip>
+                </MFXButton>
+                <MFXButton fx:id="deleteButton" minWidth="-Infinity" onAction="#onDelete"
+                           styleClass="btn, icon-btn, icon-btn-danger" text="">
+                    <graphic>
+                        <FontIcon iconLiteral="mdi2d-delete-outline"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="Smazat kategorii"/>
+                    </tooltip>
+                </MFXButton>
+            </HBox>
+        </VBox>
+
+        <VBox prefWidth="230.0" spacing="14.0">
+            <Label styleClass="form-label" text="VYBRANÁ KATEGORIE"/>
+            <MFXTextField fx:id="nameField" floatMode="BORDER" floatingText="Název"
+                          maxWidth="1.7976931348623157E308"/>
+            <VBox spacing="6.0">
+                <Label styleClass="form-label" text="BARVA"/>
+                <ColorPicker fx:id="colorPicker" maxWidth="1.7976931348623157E308"/>
+            </VBox>
+            <MFXButton fx:id="saveButton" minWidth="-Infinity" onAction="#onSave" styleClass="btn, btn-outline"
+                       text="Uložit změnu">
+                <graphic>
+                    <FontIcon iconLiteral="mdi2c-check"/>
+                </graphic>
+            </MFXButton>
+            <Label fx:id="messageLabel" styleClass="error-label" text="Chybová zpráva" wrapText="true"/>
+        </VBox>
+    </HBox>
+
+    <HBox alignment="CENTER_RIGHT" spacing="8.0">
+        <MFXButton minWidth="-Infinity" onAction="#onCancel" styleClass="btn, btn-primary" text="Hotovo"/>
+    </HBox>
+</VBox>

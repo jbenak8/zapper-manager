@@ -71,8 +71,15 @@ public class CaflEditorController extends GroupedEditorController<CaflDocument, 
     }
 
     @Override
-    protected String groupPrefix(Program program) {
+    protected String groupNumber(Program program) {
+        // the number of the program is stored in the file
         return Long.toString(program.getNumber());
+    }
+
+    @Override
+    protected boolean itemsAnnotatable() {
+        // subprograms have no name; category and information belong to the program
+        return false;
     }
 
     @Override

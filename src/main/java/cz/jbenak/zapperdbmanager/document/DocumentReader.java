@@ -93,6 +93,10 @@ public final class DocumentReader {
         document.getWarnings().add("Řádek " + lineNumber + ": " + message);
     }
 
+    private static IllegalArgumentException invalidValue(String text, String what) {
+        return new IllegalArgumentException("neplatná hodnota „" + text.strip() + "“ (" + what + ")");
+    }
+
     // ------------------------------------------------------------------------------------------------ decoding
 
     private record Decoded(String text, Charset charset, boolean byteOrderMark) {
@@ -197,15 +201,14 @@ public final class DocumentReader {
 
         private static Pathogen parsePathogen(String line) {
             String[] fields = line.split("\t", -1);
-            if (fields.length < ETDFL_COLUMNS) {
+            // more columns are tolerated only when the extra ones are empty (trailing tabulators)
+            boolean extraContent = false;
+            for (int i = ETDFL_COLUMNS; i < fields.length; i++) {
+                extraContent |= !fields[i].isBlank();
+            }
+            if (fields.length < ETDFL_COLUMNS || extraContent) {
                 throw new IllegalArgumentException("očekáváno " + ETDFL_COLUMNS
                         + " sloupců oddělených tabulátorem, nalezeno " + fields.length);
-            }
-            for (int i = ETDFL_COLUMNS; i < fields.length; i++) {
-                if (!fields[i].isBlank()) {
-                    throw new IllegalArgumentException("očekáváno " + ETDFL_COLUMNS
-                            + " sloupců oddělených tabulátorem, nalezeno " + fields.length);
-                }
             }
             Pathogen pathogen = new Pathogen();
             pathogen.setName(fields[0]);
@@ -223,7 +226,7 @@ public final class DocumentReader {
             try {
                 return new BigDecimal(text.strip().replace(',', '.'));
             } catch (NumberFormatException e) {
-                throw new IllegalArgumentException("neplatná hodnota „" + text.strip() + "“ (" + what + ")");
+                throw invalidValue(text, what);
             }
         }
 
@@ -231,7 +234,7 @@ public final class DocumentReader {
             try {
                 return Integer.parseInt(text.strip());
             } catch (NumberFormatException e) {
-                throw new IllegalArgumentException("neplatná hodnota „" + text.strip() + "“ (" + what + ")");
+                throw invalidValue(text, what);
             }
         }
 
@@ -362,7 +365,7 @@ public final class DocumentReader {
                 end++;
             }
             if (end == digitsFrom) {
-                throw new IllegalArgumentException("neplatná hodnota „" + trimmed + "“ (" + what + ")");
+                throw invalidValue(trimmed, what);
             }
             String number = trimmed.substring(0, end);
             if (!trimmed.substring(end).isBlank()) {
@@ -371,7 +374,7 @@ public final class DocumentReader {
             try {
                 return Long.parseLong(number);
             } catch (NumberFormatException e) {
-                throw new IllegalArgumentException("neplatná hodnota „" + trimmed + "“ (" + what + ")");
+                throw invalidValue(trimmed, what);
             }
         }
     }

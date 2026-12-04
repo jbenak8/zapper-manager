@@ -4,6 +4,7 @@
 <?import javafx.scene.control.ContextMenu?>
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.MenuButton?>
 <?import javafx.scene.control.MenuItem?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.control.TreeTableColumn?>
@@ -51,6 +52,14 @@
                     <Tooltip text="Sbalit vše"/>
                 </tooltip>
             </MFXButton>
+            <MenuButton fx:id="categoryMenuButton" minWidth="-Infinity" styleClass="btn-menu" text="Kategorie">
+                <graphic>
+                    <FontIcon iconLiteral="mdi2t-tag-outline"/>
+                </graphic>
+                <tooltip>
+                    <Tooltip text="Přiřadit kategorii všem označeným řádkům"/>
+                </tooltip>
+            </MenuButton>
             <MFXButton minWidth="-Infinity" fx:id="openButton" onAction="#onOpenSelected" styleClass="btn" text="Zobrazit v souboru">
                 <graphic>
                     <FontIcon iconLiteral="mdi2o-open-in-new"/>
@@ -75,6 +84,7 @@
         <TreeTableView fx:id="resultTree" showRoot="false" VBox.vgrow="ALWAYS">
             <columns>
                 <TreeTableColumn fx:id="nameColumn" prefWidth="330.0" sortable="false" text="Skupina / položka"/>
+                <TreeTableColumn fx:id="categoryColumn" prefWidth="130.0" sortable="false" text="Kategorie"/>
                 <TreeTableColumn fx:id="frequencyColumn" prefWidth="220.0" sortable="false" text="Frekvence"/>
                 <TreeTableColumn fx:id="durationColumn" prefWidth="110.0" sortable="false" text="Délka"/>
                 <TreeTableColumn fx:id="fileColumn" prefWidth="220.0" sortable="false" text="Soubor"/>

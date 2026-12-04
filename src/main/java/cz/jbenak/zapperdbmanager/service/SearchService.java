@@ -1,5 +1,6 @@
 package cz.jbenak.zapperdbmanager.service;
 
+import cz.jbenak.zapperdbmanager.document.Annotation;
 import cz.jbenak.zapperdbmanager.document.CaflDocument;
 import cz.jbenak.zapperdbmanager.document.EtdflDocument;
 import cz.jbenak.zapperdbmanager.document.FrequencyDocument;
@@ -14,11 +15,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Full-text search across all opened documents.
+ * Full-text search across all opened documents, optionally restricted to one category.
  * <p>
  * The query is split to words and every word has to be found (ignoring case and diacritics) in the name of the
  * group/program, in the name of the pathogen or in its frequency. When the group name alone matches all words,
- * the whole group is returned.
+ * the whole group is returned. With a category filter only rows of that category are returned; a group of the
+ * chosen category is returned with all its items. An empty query with a category filter lists everything of
+ * that category.
  */
 public final class SearchService {
 
@@ -36,12 +39,17 @@ public final class SearchService {
      *
      * @param groupIndex  position of the group in its document
      * @param group       the {@link Group} or {@link Program}
-     * @param nameMatched true when the group name itself matches the query (then all items are listed)
+     * @param nameMatched true when the group itself matches the query and the category filter
      * @param totalItems  number of all items of the group
      * @param items       matching items
      */
     public record GroupHit(FrequencyDocument document, int groupIndex, Object group, String name,
                            boolean nameMatched, int totalItems, List<ItemHit> items) {
+
+        /** @return true when all items of the group are among the matches. */
+        public boolean isWholeGroup() {
+            return items.size() == totalItems;
+        }
     }
 
     public record SearchResult(String query, List<GroupHit> groups, int itemCount, int fileCount) {
@@ -55,14 +63,19 @@ public final class SearchService {
     }
 
     public static SearchResult search(List<? extends FrequencyDocument> documents, String query) {
+        return search(documents, query, CategoryFilter.ALL);
+    }
+
+    public static SearchResult search(List<? extends FrequencyDocument> documents, String query,
+                                      CategoryFilter filter) {
         String normalized = Formats.normalize(query).strip();
+        String[] words = normalized.isEmpty() ? new String[0] : normalized.split("\\s+");
         List<GroupHit> hits = new ArrayList<>();
-        if (!normalized.isEmpty()) {
-            String[] words = normalized.split("\\s+");
+        if (words.length > 0 || !filter.isAll()) {
             for (FrequencyDocument document : documents) {
                 switch (document) {
-                    case EtdflDocument etdfl -> searchEtdfl(etdfl, words, hits);
-                    case CaflDocument cafl -> searchCafl(cafl, words, hits);
+                    case EtdflDocument etdfl -> searchEtdfl(etdfl, words, filter, hits);
+                    case CaflDocument cafl -> searchCafl(cafl, words, filter, hits);
                 }
             }
         }
@@ -75,32 +88,54 @@ public final class SearchService {
         return new SearchResult(query, hits, itemCount, files.size());
     }
 
-    private static void searchEtdfl(EtdflDocument document, String[] words, List<GroupHit> hits) {
+    private static void searchEtdfl(EtdflDocument document, String[] words, CategoryFilter filter,
+                                    List<GroupHit> hits) {
         List<Group> groups = document.getGroups();
         for (int g = 0; g < groups.size(); g++) {
             Group group = groups.get(g);
-            String groupName = Formats.normalize(group.getName());
-            boolean nameMatched = containsAll(groupName, words);
-            List<Pathogen> pathogens = group.getPathogens();
-            List<ItemHit> items = new ArrayList<>();
-            for (int i = 0; i < pathogens.size(); i++) {
-                Pathogen pathogen = pathogens.get(i);
-                String frequency = Formats.frequency(pathogen);
-                if (nameMatched || containsAll(groupName + " " + Formats.normalize(pathogen.getName()) + " "
-                        + Formats.normalize(frequency), words)) {
-                    items.add(new ItemHit(i, pathogen, pathogen.getName(), frequency, Formats.duration(pathogen)));
-                }
-            }
+            boolean groupPasses = filter.matches(categoryOf(document, group));
+            boolean nameMatched = groupPasses && containsAll(Formats.normalize(group.getName()), words);
+            List<ItemHit> items = matchingPathogens(document, group, words, filter, groupPasses);
             if (nameMatched || !items.isEmpty()) {
-                hits.add(new GroupHit(document, g, group, group.getName(), nameMatched, pathogens.size(), items));
+                hits.add(new GroupHit(document, g, group, group.getName(), nameMatched,
+                        group.getPathogens().size(), items));
             }
         }
     }
 
-    private static void searchCafl(CaflDocument document, String[] words, List<GroupHit> hits) {
+    /**
+     * @param groupPasses whether the group itself passes the category filter
+     * @return pathogens of the group matching the words and the category filter
+     */
+    private static List<ItemHit> matchingPathogens(EtdflDocument document, Group group, String[] words,
+                                                   CategoryFilter filter, boolean groupPasses) {
+        String groupName = Formats.normalize(group.getName());
+        boolean textMatchesGroup = containsAll(groupName, words);
+        // a group of the wanted category brings all its items along
+        boolean wholeByCategory = filter.isCategory() && groupPasses;
+        List<Pathogen> pathogens = group.getPathogens();
+        List<ItemHit> items = new ArrayList<>();
+        for (int i = 0; i < pathogens.size(); i++) {
+            Pathogen pathogen = pathogens.get(i);
+            String frequency = Formats.frequency(pathogen);
+            boolean categoryPasses = wholeByCategory || filter.matches(categoryOf(document, pathogen));
+            if (categoryPasses && (textMatchesGroup || containsAll(groupName + " "
+                    + Formats.normalize(pathogen.getName()) + " " + Formats.normalize(frequency), words))) {
+                items.add(new ItemHit(i, pathogen, pathogen.getName(), frequency, Formats.duration(pathogen)));
+            }
+        }
+        return items;
+    }
+
+    private static void searchCafl(CaflDocument document, String[] words, CategoryFilter filter,
+                                   List<GroupHit> hits) {
         List<Program> programs = document.getPrograms();
         for (int p = 0; p < programs.size(); p++) {
             Program program = programs.get(p);
+            // subprograms have no name and therefore no category of their own: the program decides
+            if (!filter.matches(categoryOf(document, program))) {
+                continue;
+            }
             String programName = Formats.normalize(program.getName());
             boolean nameMatched = containsAll(programName, words);
             List<Subprogram> subprograms = program.getSubprograms();
@@ -120,6 +155,11 @@ public final class SearchService {
                 hits.add(new GroupHit(document, p, program, program.getName(), nameMatched, subprograms.size(), items));
             }
         }
+    }
+
+    private static Long categoryOf(FrequencyDocument document, Object element) {
+        Annotation annotation = document.getAnnotation(element);
+        return annotation == null ? null : annotation.getCategoryId();
     }
 
     private static boolean containsAll(String text, String[] words) {

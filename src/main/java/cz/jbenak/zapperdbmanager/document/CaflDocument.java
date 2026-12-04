@@ -58,6 +58,16 @@ public final class CaflDocument extends FrequencyDocument {
     }
 
     @Override
+    public void forEachNamedElement(NamedElementVisitor visitor) {
+        int line = 1;
+        for (Program program : programs) {
+            visitor.visit(program, program.getName(), line, true);
+            // subprograms have no name, they only take lines
+            line += 1 + program.getSubprograms().size();
+        }
+    }
+
+    @Override
     public List<String> toLines() {
         List<String> lines = new ArrayList<>();
         for (Program program : programs) {

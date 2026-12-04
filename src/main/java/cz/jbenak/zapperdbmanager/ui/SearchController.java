@@ -4,11 +4,14 @@ import cz.jbenak.zapperdbmanager.model.cafl.Program;
 import cz.jbenak.zapperdbmanager.model.cafl.Subprogram;
 import cz.jbenak.zapperdbmanager.model.etdfl.Group;
 import cz.jbenak.zapperdbmanager.model.etdfl.Pathogen;
+import cz.jbenak.zapperdbmanager.document.FrequencyDocument;
+import cz.jbenak.zapperdbmanager.service.AnnotationService;
 import cz.jbenak.zapperdbmanager.service.CatalogConverter;
 import cz.jbenak.zapperdbmanager.service.Formats;
 import cz.jbenak.zapperdbmanager.service.SearchService.GroupHit;
 import cz.jbenak.zapperdbmanager.service.SearchService.ItemHit;
 import cz.jbenak.zapperdbmanager.service.SearchService.SearchResult;
+import cz.jbenak.zapperdbmanager.store.Category;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -17,9 +20,11 @@ import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SelectionMode;
 import javafx.scene.control.TreeItem;
+import javafx.scene.control.TreeTableCell;
 import javafx.scene.control.TreeTableColumn;
 import javafx.scene.control.TreeTableRow;
 import javafx.scene.control.TreeTableView;
@@ -71,6 +76,10 @@ public class SearchController {
     @FXML
     private TreeTableColumn<Row, String> fileColumn;
     @FXML
+    private TreeTableColumn<Row, String> categoryColumn;
+    @FXML
+    private MenuButton categoryMenuButton;
+    @FXML
     private Button openButton;
     @FXML
     private Button addToCatalogButton;
@@ -91,6 +100,11 @@ public class SearchController {
         textColumn(frequencyColumn, row -> row.isGroup() ? describeGroup(row.group()) : row.item().frequency());
         textColumn(durationColumn, row -> row.isGroup() ? "" : row.item().duration());
         textColumn(fileColumn, row -> row.group().document().getName());
+        textColumn(categoryColumn, row -> {
+            Category category = categoryOf(row);
+            return category == null ? "" : category.name();
+        });
+        categoryColumn.setCellFactory(column -> new CategoryCell());
 
         resultTree.setRowFactory(tree -> new ResultRow());
         resultTree.setOnKeyPressed(event -> {
@@ -107,6 +121,7 @@ public class SearchController {
         addToCatalogMenuItem.disableProperty().bind(nothingSelected);
         openButton.disableProperty().bind(notSingle);
         openMenuItem.disableProperty().bind(notSingle);
+        categoryMenuButton.disableProperty().bind(nothingSelected);
         selected.addListener((ListChangeListener<TreeItem<Row>>) change -> updateSelectionLabel());
         updateSelectionLabel();
     }
@@ -145,7 +160,7 @@ public class SearchController {
         String total = program
                 ? Formats.plural(hit.totalItems(), "podprogram", "podprogramy", "podprogramů")
                 : Formats.plural(hit.totalItems(), "položka", "položky", "položek");
-        if (hit.nameMatched() || hit.items().size() == hit.totalItems()) {
+        if (hit.isWholeGroup()) {
             return (program ? "celý program  •  " : "celá skupina  •  ") + total;
         }
         return Formats.plural(hit.items().size(), "shoda", "shody", "shod") + " z " + Formats.count(hit.totalItems());
@@ -153,13 +168,82 @@ public class SearchController {
 
     void init(AppContext context) {
         this.context = context;
+        context.annotations().getCategories().addListener((ListChangeListener<Category>) change -> {
+            rebuildCategoryMenu();
+            resultTree.refresh();
+        });
+        rebuildCategoryMenu();
+    }
+
+    private void rebuildCategoryMenu() {
+        CategoryViews.fill(categoryMenuButton.getItems(), context.annotations().getCategories(),
+                this::assignCategory, () -> context.manageCategories());
+    }
+
+    /**
+     * @return the row of a file which a result row stands for and which can carry a category: the group or
+     * program, or the pathogen; {@code null} for a subprogram (it has no name of its own)
+     */
+    private static Object elementOf(Row row) {
+        if (row.isGroup()) {
+            return row.group().group();
+        }
+        return AnnotationService.nameOf(row.item().item()) == null ? null : row.item().item();
+    }
+
+    private Category categoryOf(Row row) {
+        Object element = row == null ? null : elementOf(row);
+        return element == null || context == null ? null
+                : context.annotations().categoryOf(row.group().document(), element);
+    }
+
+    /**
+     * Sets the category of all selected result rows, in whichever files they are.
+     */
+    private void assignCategory(Category category) {
+        Map<FrequencyDocument, List<Object>> byDocument = new IdentityHashMap<>();
+        int count = 0;
+        for (TreeItem<Row> selected : resultTree.getSelectionModel().getSelectedItems()) {
+            Object element = selected == null || selected.getValue() == null ? null : elementOf(selected.getValue());
+            if (element != null) {
+                byDocument.computeIfAbsent(selected.getValue().group().document(), key -> new ArrayList<>()).add(element);
+                count++;
+            }
+        }
+        byDocument.forEach((document, elements) -> context.annotations().setCategory(document, elements, category));
+        resultTree.refresh();
+        context.status((category == null ? "Kategorie zrušena" : "Kategorie „" + category.name() + "“ přiřazena")
+                + ": " + Formats.plural(count, "řádek", "řádky", "řádků"));
+    }
+
+    /**
+     * Cell of the "Kategorie" column: coloured dot and the name of the category.
+     */
+    private final class CategoryCell extends TreeTableCell<Row, String> {
+
+        @Override
+        protected void updateItem(String name, boolean empty) {
+            super.updateItem(name, empty);
+            Row row = empty || getTableRow() == null ? null : getTableRow().getItem();
+            CategoryViews.show(this, categoryOf(row));
+        }
+    }
+
+    private static String title(String query, String categoryName) {
+        if (query.isEmpty()) {
+            return "Řádky kategorie „" + categoryName + "“";
+        }
+        String title = "Výsledky hledání „" + query + "“";
+        return categoryName == null ? title : title + " v kategorii „" + categoryName + "“";
     }
 
     /**
      * Shows the given result of a search.
+     *
+     * @param categoryName name of the category the search was restricted to, {@code null} for none
      */
-    void show(SearchResult result) {
-        titleLabel.setText("Výsledky hledání „" + result.query().strip() + "“");
+    void show(SearchResult result, String categoryName) {
+        titleLabel.setText(title(result.query() == null ? "" : result.query().strip(), categoryName));
         if (result.isEmpty()) {
             summaryLabel.setText("Nic nenalezeno v žádném z načtených souborů.");
         } else {

@@ -8,8 +8,12 @@ import cz.jbenak.zapperdbmanager.service.CatalogConverter;
 import cz.jbenak.zapperdbmanager.service.Formats;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
+import cz.jbenak.zapperdbmanager.store.Category;
 import javafx.scene.control.Label;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
+import javafx.scene.control.Tooltip;
+import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.util.List;
 import java.util.Optional;
@@ -32,6 +36,10 @@ public class EtdflEditorController extends GroupedEditorController<EtdflDocument
     private TableColumn<Pathogen, String> stepColumn;
     @FXML
     private TableColumn<Pathogen, String> durationColumn;
+    @FXML
+    private TableColumn<Pathogen, String> categoryColumn;
+    @FXML
+    private TableColumn<Pathogen, String> infoColumn;
 
     @Override
     void init(AppContext context) {
@@ -47,6 +55,51 @@ public class EtdflEditorController extends GroupedEditorController<EtdflDocument
         textColumn(frequencyColumn, Formats::frequency);
         textColumn(stepColumn, Formats::step);
         textColumn(durationColumn, Formats::duration);
+        textColumn(categoryColumn, pathogen -> {
+            Category category = categoryOf(pathogen);
+            return category == null ? "" : category.name();
+        });
+        categoryColumn.setCellFactory(column -> new CategoryCell());
+        textColumn(infoColumn, pathogen -> infoOf(pathogen) == null ? "" : infoOf(pathogen));
+        infoColumn.setCellFactory(column -> new InfoCell());
+    }
+
+    /**
+     * Cell of the "Kategorie" column: coloured dot and the name of the category.
+     */
+    private final class CategoryCell extends TableCell<Pathogen, String> {
+
+        @Override
+        protected void updateItem(String name, boolean empty) {
+            super.updateItem(name, empty);
+            Pathogen pathogen = empty || getTableRow() == null ? null : getTableRow().getItem();
+            CategoryViews.show(this, pathogen == null ? null : categoryOf(pathogen));
+        }
+    }
+
+    /**
+     * Cell of the narrow column marking the rows with looked-up information; the text is in the tooltip.
+     */
+    private static final class InfoCell extends TableCell<Pathogen, String> {
+
+        private final FontIcon icon = new FontIcon("mdi2i-information-outline");
+        private final Tooltip tooltip = new Tooltip();
+
+        private InfoCell() {
+            icon.setIconSize(16);
+            icon.getStyleClass().add("info-mark");
+            tooltip.setWrapText(true);
+            tooltip.setMaxWidth(420);
+        }
+
+        @Override
+        protected void updateItem(String info, boolean empty) {
+            super.updateItem(info, empty);
+            boolean present = !empty && info != null && !info.isEmpty();
+            setGraphic(present ? icon : null);
+            tooltip.setText(present ? info : null);
+            setTooltip(present ? tooltip : null);
+        }
     }
 
     @Override
@@ -83,9 +136,14 @@ public class EtdflEditorController extends GroupedEditorController<EtdflDocument
     }
 
     @Override
-    protected String groupPrefix(Group group) {
-        // groups of pathogens have no number in the file
-        return null;
+    protected String groupNumber(Group group) {
+        // groups of pathogens have no number in the file: it is the position of the group in the list
+        return Integer.toString(identityIndex(document().getGroups(), group));
+    }
+
+    @Override
+    protected boolean itemsAnnotatable() {
+        return true;
     }
 
     @Override

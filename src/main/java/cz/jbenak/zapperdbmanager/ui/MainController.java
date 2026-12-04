@@ -8,9 +8,15 @@ import cz.jbenak.zapperdbmanager.document.EtdflDocument;
 import cz.jbenak.zapperdbmanager.document.FileFormat;
 import cz.jbenak.zapperdbmanager.document.FrequencyDocument;
 import cz.jbenak.zapperdbmanager.document.Workspace;
+import cz.jbenak.zapperdbmanager.service.AnnotationService;
+import cz.jbenak.zapperdbmanager.service.CategoryFilter;
 import cz.jbenak.zapperdbmanager.service.DocumentLoader;
 import cz.jbenak.zapperdbmanager.service.Formats;
+import cz.jbenak.zapperdbmanager.service.PreferredInfoProvider;
 import cz.jbenak.zapperdbmanager.service.SearchService;
+import cz.jbenak.zapperdbmanager.service.WikipediaInfoProvider;
+import cz.jbenak.zapperdbmanager.store.AppDatabase;
+import cz.jbenak.zapperdbmanager.store.Category;
 import io.github.palexdev.materialfx.controls.MFXButton;
 import io.github.palexdev.materialfx.controls.MFXTextField;
 import javafx.animation.PauseTransition;
@@ -20,6 +26,7 @@ import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
@@ -55,6 +62,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.prefs.Preferences;
 
 /**
@@ -81,6 +89,8 @@ public class MainController {
     private FontIcon clearSearchIcon;
     @FXML
     private MFXButton resultsButton;
+    @FXML
+    private ComboBox<CategoryFilter> categoryFilterCombo;
     @FXML
     private MFXButton saveButton;
     @FXML
@@ -115,6 +125,8 @@ public class MainController {
     private SearchController searchViewController;
 
     private final Workspace workspace = new Workspace();
+    /** Categories and looked-up information, stored in the program database outside of the opened files. */
+    private final AnnotationService annotations = AnnotationService.open(AppDatabase.defaultFile());
     private final Preferences preferences = Preferences.userNodeForPackage(MainController.class);
     private final PauseTransition searchDelay = new PauseTransition(Duration.millis(220));
     private AppContext context;
@@ -130,7 +142,9 @@ public class MainController {
 
     @FXML
     private void initialize() {
-        context = new AppContext(workspace, () -> stage, this::setStatus, this::navigateTo);
+        annotations.setErrorHandler(this::setStatus);
+        context = new AppContext(workspace, () -> stage, this::setStatus, this::navigateTo, annotations,
+                new PreferredInfoProvider(new WikipediaInfoProvider()));
         etdflEditorController.init(context);
         caflEditorController.init(context);
         searchViewController.init(context);
@@ -148,7 +162,7 @@ public class MainController {
             }
         });
 
-        workspace.getDocuments().addListener((ListChangeListener<FrequencyDocument>) this::onWorkspaceChanged);
+        workspace.getDocuments().addListener(this::onWorkspaceChanged);
         workspace.targetCatalogProperty().addListener((observable, oldValue, newValue) -> {
             updateTargetCatalog();
             fileList.refresh();
@@ -187,17 +201,115 @@ public class MainController {
             event.consume();
         });
 
+        categoryFilterCombo.setCellFactory(list -> new FilterCell());
+        categoryFilterCombo.setButtonCell(new FilterCell());
+        categoryFilterCombo.valueProperty().addListener((observable, oldValue, newValue) -> onCategoryFilterChosen());
+        annotations.getCategories().addListener((ListChangeListener<Category>) change -> rebuildCategoryFilter());
+        rebuildCategoryFilter();
+
         updateTargetCatalog();
         updateSummary();
         updateView();
     }
 
     /**
+     * Fills the choice of the category filter: everything, each category and rows without a category.
+     * The current choice is kept when its category still exists.
+     */
+    private void rebuildCategoryFilter() {
+        CategoryFilter current = context.getCategoryFilter();
+        List<CategoryFilter> choices = new ArrayList<>();
+        choices.add(CategoryFilter.ALL);
+        for (Category category : annotations.getCategories()) {
+            choices.add(CategoryFilter.of(category.id()));
+        }
+        choices.add(CategoryFilter.UNCATEGORIZED);
+        categoryFilterCombo.getItems().setAll(choices);
+        categoryFilterCombo.setValue(choices.contains(current) ? current : CategoryFilter.ALL);
+        fileList.refresh();
+    }
+
+    /**
+     * The chosen category restricts the lists of the editors and the search. Choosing one shows everything
+     * of that category across all loaded files.
+     */
+    private void onCategoryFilterChosen() {
+        CategoryFilter chosen = categoryFilterCombo.getValue() == null ? CategoryFilter.ALL : categoryFilterCombo.getValue();
+        if (chosen.equals(context.getCategoryFilter())) {
+            return;
+        }
+        context.setCategoryFilter(chosen);
+        searchDelay.stop();
+        if (hasSearch()) {
+            runSearch();
+            showingSearch = true;
+        } else {
+            showingSearch = false;
+        }
+        updateView();
+    }
+
+    /**
+     * @return true when there is something to search for: a text or a category.
+     */
+    private boolean hasSearch() {
+        return !searchField.getText().isBlank() || !context.getCategoryFilter().isAll();
+    }
+
+    @FXML
+    private void onLookupSettings() {
+        context.openLookupSettings(stage);
+    }
+
+    @FXML
+    private void onManageCategories() {
+        context.manageCategories();
+    }
+
+    /**
+     * Row of the category filter.
+     */
+    private final class FilterCell extends ListCell<CategoryFilter> {
+
+        @Override
+        protected void updateItem(CategoryFilter filter, boolean empty) {
+            super.updateItem(filter, empty);
+            if (empty || filter == null) {
+                setText(null);
+                setGraphic(null);
+                return;
+            }
+            Category category = annotations.findCategory(filter.categoryId());
+            switch (filter.kind()) {
+                case ALL -> {
+                    setText("Všechny kategorie");
+                    setGraphic(null);
+                }
+                case UNCATEGORIZED -> {
+                    setText(CategoryViews.NONE);
+                    setGraphic(CategoryViews.dot(null));
+                }
+                case CATEGORY -> {
+                    setText(category == null ? "" : category.name());
+                    setGraphic(CategoryViews.dot(category));
+                }
+            }
+        }
+    }
+
+    /**
      * Connects the controller with its window. Files and folders given as program arguments are opened;
      * without arguments the folder used last time is loaded again.
+     *
+     * @param browser opens a web address in the browser of the system
      */
-    public void attach(Stage stage, List<String> arguments) {
+    public void attach(Stage stage, List<String> arguments, Consumer<String> browser) {
         this.stage = stage;
+        context.setBrowser(browser);
+        stage.setOnHidden(event -> annotations.close());
+        if (!annotations.isPersistent()) {
+            setStatus("Databázi programu se nepodařilo otevřít – kategorie a informace se tentokrát neuloží.");
+        }
         stage.setOnCloseRequest(event -> {
             if (!confirmDiscardingChanges()) {
                 event.consume();
@@ -268,7 +380,7 @@ public class MainController {
         show(etdflEditor, !showingSearch && currentDocument instanceof EtdflDocument);
         show(caflEditor, !showingSearch && currentDocument instanceof CaflDocument);
         show(welcomePane, !showingSearch && currentDocument == null);
-        boolean hasQuery = !searchField.getText().isBlank();
+        boolean hasQuery = hasSearch();
         show(resultsButton, hasQuery && !showingSearch);
         clearSearchIcon.setVisible(!searchField.getText().isEmpty());
         updateActions();
@@ -301,7 +413,7 @@ public class MainController {
         }
         updateSummary();
         updateActions();
-        if (!searchField.getText().isBlank()) {
+        if (hasSearch()) {
             if (removed && showingSearch) {
                 // results may point to a file which is not opened any more
                 runSearch();
@@ -363,7 +475,7 @@ public class MainController {
     // -------------------------------------------------------------------------------------------------- search
 
     private void onSearchTextChanged() {
-        if (searchField.getText().isBlank()) {
+        if (!hasSearch()) {
             searchDelay.stop();
             showingSearch = false;
             updateView();
@@ -375,12 +487,25 @@ public class MainController {
 
     private void runSearch() {
         searchStale = false;
-        searchViewController.show(SearchService.search(workspace.getDocuments(), searchField.getText()));
+        CategoryFilter filter = context.getCategoryFilter();
+        searchViewController.show(SearchService.search(workspace.getDocuments(), searchField.getText(), filter),
+                restrictionName(filter));
+    }
+
+    /**
+     * @return name of the category the search is restricted to, {@code null} when it is not restricted
+     */
+    private String restrictionName(CategoryFilter filter) {
+        if (filter.isAll()) {
+            return null;
+        }
+        Category category = annotations.findCategory(filter.categoryId());
+        return category == null ? CategoryViews.NONE : category.name();
     }
 
     @FXML
     private void onShowResults() {
-        if (searchField.getText().isBlank()) {
+        if (!hasSearch()) {
             return;
         }
         searchDelay.stop();
@@ -473,9 +598,12 @@ public class MainController {
                 added.add(document);
             }
         }
+        for (FrequencyDocument document : added) {
+            annotations.attach(document);
+        }
         workspace.getDocuments().addAll(added);
         if (!added.isEmpty() && (currentDocument == null || added.size() == 1)) {
-            selectDocument(added.get(0));
+            selectDocument(added.getFirst());
         }
 
         StringBuilder message = new StringBuilder("Načteno: ")
@@ -568,6 +696,8 @@ public class MainController {
         }
         document.getWarnings().clear();
         document.markSaved(target);
+        // the references to the rows are stored anew: lines and the name of the file may have changed
+        annotations.persist(document);
         setStatus("Uloženo: " + target);
         return true;
     }
@@ -718,6 +848,7 @@ public class MainController {
                         document.getPath() + "\n" + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
                 return;
             }
+            annotations.attach(fresh);
             boolean wasTarget = workspace.getTargetCatalog() == document;
             int index = workspace.indexOf(document);
             workspace.getDocuments().set(index, fresh);

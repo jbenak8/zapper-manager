@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import io.github.palexdev.materialfx.controls.MFXButton?>
+<?import io.github.palexdev.materialfx.controls.MFXPasswordField?>
+<?import io.github.palexdev.materialfx.controls.MFXProgressSpinner?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<!-- Source of the brief information about names: Wikipedia, or a Claude model when an API key is entered. -->
+<VBox prefWidth="600.0" styleClass="app-root, dialog-card" stylesheets="@../css/app.css"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="cz.jbenak.zapperdbmanager.ui.LookupSettingsDialogController">
+
+    <HBox alignment="CENTER_LEFT" spacing="14.0" styleClass="dialog-header">
+        <StackPane styleClass="dialog-icon, dialog-icon-info">
+            <FontIcon iconLiteral="mdi2c-cog-outline" iconSize="22"/>
+        </StackPane>
+        <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+            <Label styleClass="dialog-title" text="Zdroj informací"/>
+            <Label styleClass="dialog-text" text="Odkud se dohledávají stručné informace o názvech."/>
+        </VBox>
+    </HBox>
+
+    <Label styleClass="dialog-text" wrapText="true"
+           text="Bez API klíče se hledá ve Wikipedii, zdarma. S klíčem ke Claude API odpovídá jazykový model Claude Haiku 5.5: poradí si i se zkratkami a názvy bez diakritiky a rovnou navrhne kategorii. Každý dotaz se platí z účtu, ke kterému klíč patří (zlomky centu). Když model neodpoví, použije se Wikipedie."/>
+
+    <VBox spacing="6.0">
+        <MFXPasswordField fx:id="keyField" floatMode="BORDER" floatingText="API klíč Claude (sk-ant-…)"
+                          maxWidth="1.7976931348623157E308"/>
+        <Label fx:id="storageHintLabel" styleClass="hint" wrapText="true"
+               text="Klíč se ukládá nešifrovaně do databáze programu ve Vašem uživatelském profilu. Prázdné pole znamená jen Wikipedii."/>
+    </VBox>
+
+    <HBox alignment="CENTER_LEFT" spacing="10.0">
+        <MFXButton fx:id="testButton" minWidth="-Infinity" onAction="#onTest" styleClass="btn, btn-outline"
+                   text="Vyzkoušet klíč">
+            <graphic>
+                <FontIcon iconLiteral="mdi2c-check-circle-outline"/>
+            </graphic>
+            <tooltip>
+                <Tooltip text="Odešle jeden skutečný (placený) dotaz na název Adenovirus"/>
+            </tooltip>
+        </MFXButton>
+        <MFXProgressSpinner fx:id="spinner" prefHeight="20.0" prefWidth="20.0"/>
+    </HBox>
+    <Label fx:id="resultLabel" styleClass="warning-label" text="Výsledek zkoušky" wrapText="true"/>
+
+    <HBox alignment="CENTER_RIGHT" spacing="8.0">
+        <MFXButton minWidth="-Infinity" onAction="#onCancel" styleClass="btn, btn-outline" text="Zrušit"/>
+        <MFXButton minWidth="-Infinity" onAction="#onConfirm" styleClass="btn, btn-primary" text="Uložit"/>
+    </HBox>
+</VBox>

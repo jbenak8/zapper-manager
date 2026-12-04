@@ -1,22 +1,32 @@
 package cz.jbenak.zapperdbmanager.ui;
 
+import cz.jbenak.zapperdbmanager.document.Annotation;
 import cz.jbenak.zapperdbmanager.document.FrequencyDocument;
 import cz.jbenak.zapperdbmanager.model.etdfl.Group;
+import cz.jbenak.zapperdbmanager.service.AnnotationService;
+import cz.jbenak.zapperdbmanager.service.CategoryFilter;
 import cz.jbenak.zapperdbmanager.service.Formats;
+import cz.jbenak.zapperdbmanager.store.Category;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
+import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.value.ChangeListener;
 import javafx.collections.FXCollections;
+import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.OverrunStyle;
 import javafx.scene.control.SelectionMode;
@@ -25,12 +35,14 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -98,6 +110,10 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
     protected MenuItem groupToCatalogMenuItem;
     @FXML
     protected MenuItem deleteGroupMenuItem;
+    @FXML
+    protected MenuItem groupInfoMenuItem;
+    @FXML
+    protected Menu groupCategoryMenu;
 
     @FXML
     protected Label groupTitleLabel;
@@ -120,6 +136,10 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
     @FXML
     protected Button addToCatalogButton;
     @FXML
+    protected Button infoButton;
+    @FXML
+    protected MenuButton categoryMenuButton;
+    @FXML
     protected MenuItem addItemMenuItem;
     @FXML
     protected MenuItem editItemMenuItem;
@@ -127,14 +147,34 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
     protected MenuItem itemsToCatalogMenuItem;
     @FXML
     protected MenuItem deleteItemMenuItem;
+    @FXML
+    protected MenuItem itemInfoMenuItem;
+    @FXML
+    protected Menu itemCategoryMenu;
+
+    @FXML
+    protected Node infoBox;
+    @FXML
+    protected Label infoTitleLabel;
+    @FXML
+    protected Label infoCategoryLabel;
+    @FXML
+    protected Label infoTextLabel;
+    @FXML
+    protected Hyperlink infoSourceLink;
 
     private AppContext context;
     private D document;
     private FilteredList<G> filteredGroups;
+    /** Items of the current group: a view of the list inside of the model. */
     private ObservableList<I> items = FXCollections.observableArrayList();
+    /** What the table shows: all items, or only those of the chosen category. */
+    private FilteredList<I> visibleItems = new FilteredList<>(items);
     private G currentGroup;
     /** True while this editor itself is changing the document, see {@link #changed()}. */
     private boolean selfChange;
+    private final BooleanProperty groupsFiltered = new SimpleBooleanProperty();
+    private final BooleanProperty itemsFiltered = new SimpleBooleanProperty();
     private final ChangeListener<Number> revisionListener = (observable, oldValue, newValue) -> onDocumentChanged();
 
     // ---------------------------------------------------------------------------- to be supplied by the editors
@@ -149,11 +189,14 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
 
     protected abstract String groupName(G group);
 
-    /** @return short text shown before the group name in the list (e.g. program number) or {@code null}. */
-    protected abstract String groupPrefix(G group);
+    /** @return number of the group shown in the list: the stored program number or the position of the group. */
+    protected abstract String groupNumber(G group);
 
     /** @return number shown in the "#" column for the row with the given zero-based position. */
     protected abstract int rowNumber(int index);
+
+    /** @return true when the items have names and therefore can carry a category and information. */
+    protected abstract boolean itemsAnnotatable();
 
     /** Sets the cell value factories of the columns specific for the editor. */
     protected abstract void configureColumns();
@@ -220,6 +263,8 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
         itemTable.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         itemTable.setRowFactory(table -> createItemRow());
         itemTable.setOnKeyPressed(this::onItemTableKey);
+        itemTable.getSelectionModel().getSelectedIndices().addListener(
+                (ListChangeListener<Integer>) change -> updateInfoBox());
         indexColumn.setCellFactory(column -> new RowNumberCell());
         configureColumns();
     }
@@ -253,19 +298,20 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
      */
     private void bindActions() {
         BooleanBinding noGroup = groupList.getSelectionModel().selectedIndexProperty().lessThan(0);
-        BooleanBinding filtering = groupFilterField.textProperty().isNotEmpty();
         ObservableList<Integer> selectedRows = itemTable.getSelectionModel().getSelectedIndices();
         BooleanBinding noRow = Bindings.isEmpty(selectedRows);
         BooleanBinding notSingleRow = Bindings.size(selectedRows).isNotEqualTo(1);
         disableWhen(noGroup, renameGroupButton, duplicateGroupButton, deleteGroupButton, addItemButton,
-                addToCatalogButton);
+                addToCatalogButton, infoButton, categoryMenuButton);
         disableWhen(noGroup, renameGroupMenuItem, duplicateGroupMenuItem, groupToCatalogMenuItem,
-                deleteGroupMenuItem, addItemMenuItem, itemsToCatalogMenuItem);
-        disableWhen(noGroup.or(filtering), moveGroupUpButton, moveGroupDownButton);
+                deleteGroupMenuItem, addItemMenuItem, itemsToCatalogMenuItem, groupInfoMenuItem, groupCategoryMenu);
+        // the order cannot be changed while only a part of the list is shown
+        disableWhen(noGroup.or(groupsFiltered), moveGroupUpButton, moveGroupDownButton);
         disableWhen(notSingleRow, editItemButton);
         disableWhen(notSingleRow, editItemMenuItem);
-        disableWhen(noRow, moveItemUpButton, moveItemDownButton, deleteItemButton);
-        disableWhen(noRow, deleteItemMenuItem);
+        disableWhen(noRow, deleteItemButton);
+        disableWhen(noRow.or(itemsFiltered), moveItemUpButton, moveItemDownButton);
+        disableWhen(noRow, deleteItemMenuItem, itemInfoMenuItem, itemCategoryMenu);
     }
 
     /**
@@ -280,7 +326,8 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
         @Override
         protected void updateItem(String item, boolean empty) {
             super.updateItem(item, empty);
-            setText(empty || getIndex() < 0 ? null : Integer.toString(rowNumber(getIndex())));
+            boolean shown = !empty && getIndex() >= 0 && getIndex() < visibleItems.size();
+            setText(shown ? Integer.toString(rowNumber(visibleItems.getSourceIndex(getIndex()))) : null);
         }
     }
 
@@ -309,6 +356,12 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
 
     void init(AppContext context) {
         this.context = context;
+        context.categoryFilterProperty().addListener((observable, oldValue, newValue) -> applyFilter());
+        context.annotations().getCategories().addListener((ListChangeListener<Category>) change -> {
+            rebuildCategoryMenus();
+            refreshAnnotations();
+        });
+        rebuildCategoryMenus();
     }
 
     protected AppContext context() {
@@ -343,9 +396,8 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
         groupList.setItems(filteredGroups);
         newDocument.revisionProperty().addListener(revisionListener);
         updateHeader();
-        if (filteredGroups.isEmpty()) {
-            showGroup(null);
-        } else {
+        applyFilter();
+        if (!filteredGroups.isEmpty()) {
             groupList.getSelectionModel().clearAndSelect(0);
             groupList.scrollTo(0);
             syncCurrentGroup();
@@ -354,17 +406,25 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
 
     /**
      * Selects the given group and item, used when navigating from the search results.
+     *
+     * @param groupIndex position of the group in the document
+     * @param itemIndex  position of the item in the group, negative for none
      */
     void reveal(int groupIndex, int itemIndex) {
         if (document == null) {
             return;
         }
         groupFilterField.clear();
-        if (groupIndex < 0 || groupIndex >= filteredGroups.size()) {
+        ObservableList<G> groups = groupsOf(document);
+        if (groupIndex < 0 || groupIndex >= groups.size()) {
             return;
         }
-        groupList.getSelectionModel().clearAndSelect(groupIndex);
-        groupList.scrollTo(Math.max(0, groupIndex - 3));
+        int listIndex = identityIndex(filteredGroups, groups.get(groupIndex));
+        if (listIndex < 0) {
+            return;
+        }
+        groupList.getSelectionModel().clearAndSelect(listIndex);
+        groupList.scrollTo(Math.max(0, listIndex - 3));
         syncCurrentGroup();
         if (itemIndex >= 0 && itemIndex < items.size()) {
             selectRows(List.of(itemIndex));
@@ -376,18 +436,38 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
 
     private void onDocumentChanged() {
         updateHeader();
-        groupList.refresh();
         if (selfChange) {
+            groupList.refresh();
             itemTable.refresh();
+            updateGroupTitle();
+            updateInfoBox();
         } else {
-            // somebody else changed the content (e.g. items were taken over into this catalog)
-            List<Integer> selected = selectedRows();
-            G group = currentGroup;
-            currentGroup = null;
-            showGroup(group);
-            selected.removeIf(index -> index >= items.size());
-            selectRows(selected);
+            // somebody else changed the content: items were taken over into this catalog, a category was set...
+            refreshAnnotations();
         }
+    }
+
+    /**
+     * Shows the current state of the model again, keeping the selection where possible.
+     */
+    private void refreshAnnotations() {
+        if (document == null) {
+            return;
+        }
+        List<Integer> selected = selectedRows();
+        G group = currentGroup;
+        if (!currentFilter().isAll()) {
+            // rows may have entered or left the chosen category
+            applyFilter();
+            group = currentGroup;
+        }
+        groupList.refresh();
+        currentGroup = null;
+        showGroup(group);
+        // the same row objects are shown again: the cells have to recompute what they show
+        itemTable.refresh();
+        selected.removeIf(index -> index >= items.size());
+        selectRows(selected);
         updateGroupTitle();
     }
 
@@ -430,16 +510,165 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
                 document.getWarnings());
     }
 
+    // -------------------------------------------------------------------------------- categories, information
+
+    private CategoryFilter currentFilter() {
+        return context == null ? CategoryFilter.ALL : context.getCategoryFilter();
+    }
+
+    private Long categoryId(Object element) {
+        Annotation annotation = document == null ? null : document.getAnnotation(element);
+        return annotation == null ? null : annotation.getCategoryId();
+    }
+
+    /**
+     * @return category of a group or an item, {@code null} when it has none.
+     */
+    protected Category categoryOf(Object element) {
+        return context == null || document == null ? null : context.annotations().categoryOf(document, element);
+    }
+
+    /**
+     * @return looked-up information of a group or an item, {@code null} when there is none.
+     */
+    protected String infoOf(Object element) {
+        Annotation annotation = document == null ? null : document.getAnnotation(element);
+        return annotation == null ? null : annotation.getInfo();
+    }
+
+    /**
+     * A group passes the category filter when it has the category itself or contains an item which has it.
+     */
+    private boolean groupPassesCategory(G group, CategoryFilter filter) {
+        if (filter.isAll() || filter.matches(categoryId(group))) {
+            return true;
+        }
+        if (itemsAnnotatable()) {
+            for (I item : itemsOf(group)) {
+                if (filter.matches(categoryId(item))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Rows the category actions apply to: the selected items when they can carry a category, else the group.
+     */
+    private List<Object> annotationTargets() {
+        List<Object> targets = new ArrayList<>();
+        if (itemsAnnotatable()) {
+            for (int row : selectedRows()) {
+                targets.add(items.get(row));
+            }
+        }
+        if (targets.isEmpty() && currentGroup != null) {
+            targets.add(currentGroup);
+        }
+        return targets;
+    }
+
+    private void rebuildCategoryMenus() {
+        if (context == null) {
+            return;
+        }
+        List<Category> categories = context.annotations().getCategories();
+        Runnable manage = () -> context.manageCategories();
+        if (categoryMenuButton != null) {
+            CategoryViews.fill(categoryMenuButton.getItems(), categories,
+                    category -> assignCategory(annotationTargets(), category), manage);
+        }
+        CategoryViews.fill(groupCategoryMenu, categories,
+                category -> assignCategory(currentGroup == null ? List.of() : List.of(currentGroup), category), manage);
+        CategoryViews.fill(itemCategoryMenu, categories, category -> {
+            List<Object> selected = new ArrayList<>();
+            for (int row : selectedRows()) {
+                selected.add(items.get(row));
+            }
+            assignCategory(selected, category);
+        }, manage);
+    }
+
+    private void assignCategory(List<?> targets, Category category) {
+        if (document == null || targets.isEmpty()) {
+            return;
+        }
+        context.annotations().setCategory(document, targets, category);
+        context.status((category == null ? "Kategorie zrušena" : "Kategorie „" + category.name() + "“ přiřazena")
+                + ": " + Formats.plural(targets.size(), "řádek", "řádky", "řádků"));
+    }
+
+    /**
+     * Looks up (or shows the stored) information about the name of the selected item, or of the group when
+     * no item is selected or the items have no names.
+     */
+    @FXML
+    protected void onShowInfo() {
+        List<Object> targets = annotationTargets();
+        if (document != null && !targets.isEmpty()) {
+            context.showInfo(document, targets.getFirst());
+        }
+    }
+
+    @FXML
+    protected void onShowGroupInfo() {
+        if (document != null && currentGroup != null) {
+            context.showInfo(document, currentGroup);
+        }
+    }
+
+    @FXML
+    protected void onOpenInfoSource() {
+        List<Object> targets = annotationTargets();
+        Annotation annotation = targets.isEmpty() ? null : document.getAnnotation(targets.getFirst());
+        if (annotation != null) {
+            context.openSource(annotation.getInfoSource());
+        }
+    }
+
+    /**
+     * Shows the stored information of the selected row below the table.
+     */
+    private void updateInfoBox() {
+        if (infoBox == null) {
+            return;
+        }
+        List<Object> targets = document == null ? List.of() : annotationTargets();
+        Annotation annotation = targets.isEmpty() ? null : document.getAnnotation(targets.getFirst());
+        boolean visible = annotation != null && annotation.hasInfo();
+        infoBox.setVisible(visible);
+        infoBox.setManaged(visible);
+        if (!visible) {
+            return;
+        }
+        infoTitleLabel.setText(AnnotationService.nameOf(targets.getFirst()));
+        CategoryViews.show(infoCategoryLabel, categoryOf(targets.getFirst()));
+        infoTextLabel.setText(annotation.getInfo());
+        String source = annotation.getInfoSource();
+        infoSourceLink.setText(source == null ? "" : AppContext.sourceTitle(source));
+        infoSourceLink.setVisible(source != null);
+        infoSourceLink.setManaged(source != null);
+        infoSourceLink.setVisited(false);
+    }
+
     // -------------------------------------------------------------------------------------------------- groups
 
+    /**
+     * Applies the text filter of the group list and the category filter of the application.
+     */
     private void applyFilter() {
         if (filteredGroups == null) {
             return;
         }
         String wanted = Formats.normalize(groupFilterField.getText()).strip();
+        CategoryFilter filter = currentFilter();
+        groupsFiltered.set(!wanted.isEmpty() || !filter.isAll());
         G selected = currentGroup;
-        filteredGroups.setPredicate(wanted.isEmpty() ? null
-                : group -> Formats.normalize(groupName(group)).contains(wanted));
+        filteredGroups.setPredicate(groupsFiltered.get()
+                ? group -> (wanted.isEmpty() || Formats.normalize(groupName(group)).contains(wanted))
+                && groupPassesCategory(group, filter)
+                : null);
         int index = identityIndex(filteredGroups, selected);
         if (index >= 0) {
             groupList.getSelectionModel().clearAndSelect(index);
@@ -451,6 +680,19 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
             groupList.getSelectionModel().clearSelection();
         }
         syncCurrentGroup();
+        applyItemFilter();
+    }
+
+    /**
+     * Shows only the items of the chosen category; all items when the group itself has that category.
+     */
+    private void applyItemFilter() {
+        CategoryFilter filter = currentFilter();
+        boolean filtering = itemsAnnotatable() && currentGroup != null && !filter.isAll()
+                && !(filter.isCategory() && filter.matches(categoryId(currentGroup)));
+        itemsFiltered.set(filtering);
+        visibleItems.setPredicate(filtering ? item -> filter.matches(categoryId(item)) : null);
+        updateGroupTitle();
     }
 
     private void syncCurrentGroup() {
@@ -465,22 +707,30 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
         }
         currentGroup = group;
         items = group != null ? FXCollections.observableList(itemsOf(group)) : FXCollections.observableArrayList();
-        itemTable.setItems(items);
+        visibleItems = new FilteredList<>(items);
+        itemTable.setItems(visibleItems);
         itemTable.getSelectionModel().clearSelection();
         itemTable.scrollTo(0);
-        updateGroupTitle();
+        applyItemFilter();
+        updateInfoBox();
     }
 
     private void updateGroupTitle() {
         if (currentGroup == null) {
-            groupTitleLabel.setText(document == null || groupsOf(document).isEmpty()
-                    ? "Soubor je zatím prázdný" : "Není vybráno");
-            groupSubtitleLabel.setText("Tlačítkem + vlevo založíte " + groupNoun().accusative() + ".");
+            boolean empty = document == null || groupsOf(document).isEmpty();
+            groupTitleLabel.setText(empty ? "Soubor je zatím prázdný" : "Není vybráno");
+            groupSubtitleLabel.setText(empty || !groupsFiltered.get()
+                    ? "Tlačítkem + vlevo založíte " + groupNoun().accusative() + "."
+                    : "Zvolenému filtru nic neodpovídá.");
             itemTable.setPlaceholder(new Label(""));
         } else {
             groupTitleLabel.setText(groupName(currentGroup));
-            groupSubtitleLabel.setText(itemNoun().count(items.size()));
-            itemTable.setPlaceholder(new Label("Zatím bez položek. Přidejte první tlačítkem Přidat."));
+            groupSubtitleLabel.setText(itemsFiltered.get()
+                    ? Formats.count(visibleItems.size()) + " z " + itemNoun().count(items.size()) + " (filtr kategorie)"
+                    : itemNoun().count(items.size()));
+            itemTable.setPlaceholder(new Label(itemsFiltered.get() && !items.isEmpty()
+                    ? "Žádná položka této skupiny nemá zvolenou kategorii."
+                    : "Zatím bez položek. Přidejte první tlačítkem +."));
         }
     }
 
@@ -509,15 +759,37 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
         groups.add(position, group);
         groupsChanged();
         changed();
+        adoptNewRow(group);
         selectGroup(group);
         context.status("Přidáno: " + groupName(group));
+    }
+
+    /**
+     * A row created in the editor receives what is already known about its name; when a category filter is
+     * active and nothing is known, it gets the chosen category so that it stays visible.
+     */
+    private void adoptNewRow(Object row) {
+        if (AnnotationService.nameOf(row) == null) {
+            return;
+        }
+        context.annotations().inheritByName(document, List.of(row));
+        CategoryFilter filter = currentFilter();
+        if (filter.isCategory() && categoryId(row) == null) {
+            Category category = context.annotations().findCategory(filter.categoryId());
+            if (category != null) {
+                context.annotations().setCategory(document, List.of(row), category);
+            }
+        }
     }
 
     @FXML
     protected void onRenameGroup() {
         if (currentGroup != null && promptRenameGroup(currentGroup)) {
             changed();
+            // the stored reference carries the name of the row
+            context.annotations().persist(document);
             updateGroupTitle();
+            updateInfoBox();
         }
     }
 
@@ -526,13 +798,33 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
         if (currentGroup == null) {
             return;
         }
-        G copy = copyGroup(currentGroup);
+        G source = currentGroup;
+        G copy = copyGroup(source);
         ObservableList<G> groups = groupsOf(document);
-        groups.add(identityIndex(groups, currentGroup) + 1, copy);
+        groups.add(identityIndex(groups, source) + 1, copy);
         groupsChanged();
         changed();
+        copyAnnotations(source, copy);
         selectGroup(copy);
         context.status("Vytvořena kopie: " + groupName(copy));
+    }
+
+    private void copyAnnotations(G source, G copy) {
+        copyAnnotation(source, copy);
+        List<I> sourceItems = itemsOf(source);
+        List<I> copiedItems = itemsOf(copy);
+        for (int i = 0; i < Math.min(sourceItems.size(), copiedItems.size()); i++) {
+            copyAnnotation(sourceItems.get(i), copiedItems.get(i));
+        }
+        context.annotations().persist(document);
+        document.fireAnnotationsChanged();
+    }
+
+    private void copyAnnotation(Object source, Object copy) {
+        Annotation annotation = document.getAnnotation(source);
+        if (annotation != null && !annotation.isEmpty()) {
+            document.setAnnotation(copy, annotation.copy());
+        }
     }
 
     @FXML
@@ -575,7 +867,7 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
 
     private void moveGroup(int direction) {
         G group = currentGroup;
-        if (group == null || !groupFilterField.getText().isEmpty()) {
+        if (group == null || groupsFiltered.get()) {
             return;
         }
         ObservableList<G> groups = groupsOf(document);
@@ -600,22 +892,38 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
 
     // --------------------------------------------------------------------------------------------------- items
 
+    /**
+     * @return positions of the selected items in the group (not in the possibly filtered table), ascending.
+     */
     private List<Integer> selectedRows() {
-        List<Integer> selected = new ArrayList<>(itemTable.getSelectionModel().getSelectedIndices());
-        selected.removeIf(index -> index == null || index < 0 || index >= items.size());
+        List<Integer> selected = new ArrayList<>();
+        for (Integer viewIndex : itemTable.getSelectionModel().getSelectedIndices()) {
+            if (viewIndex != null && viewIndex >= 0 && viewIndex < visibleItems.size()) {
+                selected.add(visibleItems.getSourceIndex(viewIndex));
+            }
+        }
         selected.sort(Comparator.naturalOrder());
         return selected;
     }
 
+    /**
+     * Selects the items at the given positions in the group, as far as the table shows them.
+     */
     private void selectRows(List<Integer> rows) {
         itemTable.getSelectionModel().clearSelection();
+        int first = -1;
         for (int row : rows) {
-            itemTable.getSelectionModel().select(row);
+            int viewIndex = row >= 0 && row < items.size() ? visibleItems.getViewIndex(row) : -1;
+            if (viewIndex >= 0) {
+                itemTable.getSelectionModel().select(viewIndex);
+                first = first < 0 ? viewIndex : first;
+            }
         }
-        if (!rows.isEmpty()) {
-            itemTable.scrollTo(Math.max(0, rows.get(0) - 3));
-            itemTable.getFocusModel().focus(rows.get(0));
+        if (first >= 0) {
+            itemTable.scrollTo(Math.max(0, first - 3));
+            itemTable.getFocusModel().focus(first);
         }
+        updateInfoBox();
     }
 
     @FXML
@@ -626,18 +934,19 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
         List<Integer> selected = selectedRows();
         I template = null;
         if (!selected.isEmpty()) {
-            template = items.get(selected.get(selected.size() - 1));
+            template = items.get(selected.getLast());
         } else if (!items.isEmpty()) {
-            template = items.get(items.size() - 1);
+            template = items.getLast();
         }
         I item = promptNewItem(currentGroup, template);
         if (item == null) {
             return;
         }
-        int position = selected.isEmpty() ? items.size() : selected.get(selected.size() - 1) + 1;
+        int position = selected.isEmpty() ? items.size() : selected.getLast() + 1;
         items.add(position, item);
         itemsChanged(currentGroup);
         changed();
+        adoptNewRow(item);
         selectRows(List.of(position));
     }
 
@@ -647,14 +956,19 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
         if (currentGroup == null || selected.size() != 1) {
             return;
         }
-        int row = selected.get(0);
-        I edited = promptEditItem(currentGroup, items.get(row));
+        int row = selected.getFirst();
+        I original = items.get(row);
+        I edited = promptEditItem(currentGroup, original);
         if (edited == null) {
             return;
         }
         items.set(row, edited);
         itemsChanged(currentGroup);
         changed();
+        if (AnnotationService.nameOf(edited) != null) {
+            context.annotations().transfer(document, original, edited);
+            document.fireAnnotationsChanged();
+        }
         selectRows(List.of(row));
     }
 
@@ -674,7 +988,7 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
         }
         itemsChanged(currentGroup);
         changed();
-        int next = Math.min(selected.get(0), items.size() - 1);
+        int next = Math.min(selected.getFirst(), items.size() - 1);
         selectRows(next >= 0 ? List.of(next) : List.of());
         context.status("Smazáno: " + itemNoun().count(selected.size()));
     }
@@ -691,10 +1005,10 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
 
     private void moveItems(int direction) {
         List<Integer> selected = selectedRows();
-        if (currentGroup == null || selected.isEmpty()) {
+        if (currentGroup == null || selected.isEmpty() || itemsFiltered.get()) {
             return;
         }
-        int edge = direction < 0 ? selected.get(0) : selected.get(selected.size() - 1);
+        int edge = direction < 0 ? selected.getFirst() : selected.getLast();
         if (edge + direction < 0 || edge + direction >= items.size()) {
             return;
         }
@@ -752,24 +1066,32 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
     }
 
     /**
-     * Row of the group list: optional prefix, name and the number of items.
+     * Row of the group list: number, colour of the category, name, mark of stored information and the
+     * number of items.
      */
     private final class GroupCell extends ListCell<G> {
 
-        private final Label prefix = new Label();
+        private final Label number = new Label();
+        private final Region category = CategoryViews.dot(null);
         private final Label name = new Label();
+        private final FontIcon info = new FontIcon("mdi2i-information-outline");
         private final Label count = new Label();
-        private final HBox box = new HBox(prefix, name, count);
+        private final HBox box = new HBox(number, category, name, info, count);
+        private final Tooltip tooltip = new Tooltip();
 
         GroupCell() {
             box.getStyleClass().add("group-cell");
-            prefix.getStyleClass().add("group-number");
-            prefix.setMinWidth(Region.USE_PREF_SIZE);
+            number.getStyleClass().add("group-number");
+            number.setMinWidth(Region.USE_PREF_SIZE);
+            info.setIconSize(15);
+            info.getStyleClass().add("info-mark");
             count.getStyleClass().add("group-count");
             count.setMinWidth(Region.USE_PREF_SIZE);
             name.setMaxWidth(Double.MAX_VALUE);
             name.setTextOverrun(OverrunStyle.ELLIPSIS);
             HBox.setHgrow(name, Priority.ALWAYS);
+            tooltip.setWrapText(true);
+            tooltip.setMaxWidth(420);
             setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             setPrefWidth(0);
         }
@@ -779,14 +1101,24 @@ public abstract class GroupedEditorController<D extends FrequencyDocument, G, I>
             super.updateItem(group, empty);
             if (empty || group == null) {
                 setGraphic(null);
+                setTooltip(null);
                 return;
             }
-            String prefixText = groupPrefix(group);
-            prefix.setText(prefixText);
-            prefix.setVisible(prefixText != null);
-            prefix.setManaged(prefixText != null);
+            number.setText(groupNumber(group));
+            Category groupCategory = categoryOf(group);
+            CategoryViews.paint(category, groupCategory);
             name.setText(groupName(group));
+            String text = infoOf(group);
+            info.setVisible(text != null);
+            info.setManaged(text != null);
             count.setText(Formats.count(itemsOf(group).size()));
+            if (groupCategory != null || text != null) {
+                tooltip.setText((groupCategory != null ? "Kategorie: " + groupCategory.name() : "")
+                        + (groupCategory != null && text != null ? "\n" : "") + (text != null ? text : ""));
+                setTooltip(tooltip);
+            } else {
+                setTooltip(null);
+            }
             setGraphic(box);
         }
     }

@@ -42,6 +42,17 @@ public final class EtdflDocument extends FrequencyDocument {
     }
 
     @Override
+    public void forEachNamedElement(NamedElementVisitor visitor) {
+        int line = 1;
+        for (Group group : groups) {
+            visitor.visit(group, group.getName(), line++, true);
+            for (Pathogen pathogen : group.getPathogens()) {
+                visitor.visit(pathogen, pathogen.getName(), line++, false);
+            }
+        }
+    }
+
+    @Override
     public List<String> toLines() {
         List<String> lines = new ArrayList<>();
         for (Group group : groups) {

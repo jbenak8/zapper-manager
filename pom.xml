@@ -71,6 +71,18 @@
             <artifactId>materialfx</artifactId>
             <version>11.17.0</version>
         </dependency>
+        <!-- JSON for talking to the online information service -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <version>2.22.4</version>
+        </dependency>
+        <!-- Database of the program: categories and looked-up information, kept outside of the frequency files -->
+        <dependency>
+            <groupId>org.xerial</groupId>
+            <artifactId>sqlite-jdbc</artifactId>
+            <version>3.50.3.0</version>
+        </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
@@ -128,8 +140,15 @@
                             <modulePath>${project.build.directory}/installer-modules</modulePath>
                             <modulePath>${project.build.directory}/${project.build.finalName}.jar</modulePath>
                         </modulePaths>
+                        <!--
+                            Security provider needed for encrypted connections (looking information up online);
+                            it offers a service only, so nothing "requires" it and jlink would leave it out.
+                        -->
+                        <addModules>
+                            <addModule>jdk.crypto.ec</addModule>
+                        </addModules>
                         <javaOptions>
-                            <option>--enable-native-access=javafx.graphics</option>
+                            <option>--enable-native-access=javafx.graphics,org.xerial.sqlitejdbc</option>
                         </javaOptions>
                         <!--
                             The defaults of jpackage plus one exclusion: the Ikonli jars carry OSGi descriptors

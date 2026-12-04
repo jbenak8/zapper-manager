@@ -43,10 +43,10 @@ public class ZapperDbManagerApp extends Application {
         scene.getStylesheets().add(ZapperDbManagerApp.class.getResource("css/app.css").toExternalForm());
         stage.setScene(scene);
         stage.setTitle(TITLE);
-        stage.setMinWidth(1040);
+        stage.setMinWidth(1180);
         stage.setMinHeight(620);
         stage.getIcons().addAll(loadIcons());
-        controller.attach(stage, getParameters().getUnnamed());
+        controller.attach(stage, getParameters().getUnnamed(), address -> getHostServices().showDocument(address));
         stage.show();
     }
 

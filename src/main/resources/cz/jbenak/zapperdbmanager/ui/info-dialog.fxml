@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import io.github.palexdev.materialfx.controls.MFXButton?>
+<?import io.github.palexdev.materialfx.controls.MFXProgressSpinner?>
+<?import io.github.palexdev.materialfx.controls.MFXTextField?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Hyperlink?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<!-- Brief information about the name of a row: looked up online, editable, stored with the category. -->
+<VBox prefWidth="620.0" styleClass="app-root, dialog-card" stylesheets="@../css/app.css"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="cz.jbenak.zapperdbmanager.ui.InfoDialogController">
+
+    <HBox alignment="CENTER_LEFT" spacing="14.0" styleClass="dialog-header">
+        <StackPane styleClass="dialog-icon, dialog-icon-info">
+            <FontIcon iconLiteral="mdi2i-information-outline" iconSize="22"/>
+        </StackPane>
+        <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+            <Label styleClass="dialog-title" text="Informace o názvu"/>
+            <Label fx:id="nameLabel" styleClass="dialog-text" text="Název řádku"/>
+        </VBox>
+    </HBox>
+
+    <VBox spacing="6.0">
+        <HBox alignment="CENTER_LEFT" spacing="8.0">
+            <MFXTextField fx:id="termField" floatMode="BORDER" floatingText="Hledaný výraz"
+                          maxWidth="1.7976931348623157E308" HBox.hgrow="ALWAYS"/>
+            <MFXButton fx:id="lookupButton" minWidth="-Infinity" onAction="#onLookup" styleClass="btn, btn-outline"
+                       text="Dohledat">
+                <graphic>
+                    <FontIcon iconLiteral="mdi2m-magnify"/>
+                </graphic>
+                <tooltip>
+                    <Tooltip text="Vyhledá výraz ve Wikipedii (česky, pak anglicky)"/>
+                </tooltip>
+            </MFXButton>
+        </HBox>
+        <Label fx:id="providerHintLabel" styleClass="hint"
+               text="Hledá se ve Wikipedii, výraz se odesílá na wikipedia.org. Zkratky a kódy je vhodné rozepsat."
+               wrapText="true"/>
+        <Hyperlink onAction="#onOpenSettings" text="Změnit zdroj informací…"/>
+    </VBox>
+
+    <HBox alignment="CENTER_LEFT" minHeight="24.0" spacing="10.0">
+        <MFXProgressSpinner fx:id="spinner" prefHeight="20.0" prefWidth="20.0"/>
+        <Label fx:id="statusLabel" styleClass="dialog-text" text="Stav hledání" wrapText="true" HBox.hgrow="ALWAYS"/>
+    </HBox>
+
+    <VBox spacing="4.0">
+        <TextArea fx:id="infoArea" prefRowCount="6" styleClass="info-area" wrapText="true"
+                  promptText="Sem se doplní dohledané informace. Text lze upravit nebo napsat vlastní."/>
+        <Hyperlink fx:id="sourceLink" onAction="#onOpenSource" text="Zdroj: Wikipedie"/>
+    </VBox>
+
+    <VBox spacing="7.0">
+        <Label styleClass="form-label" text="KATEGORIE"/>
+        <HBox alignment="CENTER_LEFT" spacing="12.0">
+            <ComboBox fx:id="categoryCombo" prefWidth="240.0"/>
+            <Label fx:id="categoryHintLabel" styleClass="hint" text="Navrženo podle názvu a textu."/>
+        </HBox>
+    </VBox>
+
+    <HBox alignment="CENTER_RIGHT" spacing="8.0">
+        <MFXButton minWidth="-Infinity" onAction="#onCancel" styleClass="btn, btn-outline" text="Zavřít"/>
+        <MFXButton minWidth="-Infinity" onAction="#onConfirm" styleClass="btn, btn-primary" text="Uložit"/>
+    </HBox>
+</VBox>

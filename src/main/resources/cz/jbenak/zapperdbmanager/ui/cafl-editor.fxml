@@ -2,10 +2,13 @@
 
 <?import io.github.palexdev.materialfx.controls.MFXButton?>
 <?import io.github.palexdev.materialfx.controls.MFXTextField?>
-<?import javafx.scene.control.ContextMenu?>
 <?import javafx.geometry.Insets?>
+<?import javafx.scene.control.ContextMenu?>
+<?import javafx.scene.control.Hyperlink?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.Menu?>
+<?import javafx.scene.control.MenuButton?>
 <?import javafx.scene.control.MenuItem?>
 <?import javafx.scene.control.SeparatorMenuItem?>
 <?import javafx.scene.control.SplitPane?>
@@ -36,7 +39,8 @@
             </HBox>
             <Label fx:id="pathLabel" styleClass="editor-subtitle" text="Cesta k souboru"/>
         </VBox>
-        <MFXButton minWidth="-Infinity" fx:id="warningsButton" onAction="#onShowWarnings" styleClass="btn, btn-warn" text="Upozornění">
+        <MFXButton fx:id="warningsButton" minWidth="-Infinity" onAction="#onShowWarnings" styleClass="btn, btn-warn"
+                   text="Upozornění">
             <graphic>
                 <FontIcon iconLiteral="mdi2a-alert-outline"/>
             </graphic>
@@ -49,7 +53,7 @@
 
     <SplitPane dividerPositions="0.34" VBox.vgrow="ALWAYS">
 
-        <!-- programs -->
+        <!-- programs: number (stored in the file), colour of the category, name, number of subprograms -->
         <VBox minWidth="250.0" styleClass="card">
             <HBox styleClass="card-header">
                 <Label styleClass="card-title" text="Programy"/>
@@ -62,7 +66,8 @@
                         <Tooltip text="Nový program"/>
                     </tooltip>
                 </MFXButton>
-                <MFXButton minWidth="-Infinity" fx:id="renameGroupButton" onAction="#onRenameGroup" styleClass="btn, icon-btn" text="">
+                <MFXButton fx:id="renameGroupButton" minWidth="-Infinity" onAction="#onRenameGroup"
+                           styleClass="btn, icon-btn" text="">
                     <graphic>
                         <FontIcon iconLiteral="mdi2p-pencil-outline"/>
                     </graphic>
@@ -70,7 +75,8 @@
                         <Tooltip text="Přejmenovat program (F2)"/>
                     </tooltip>
                 </MFXButton>
-                <MFXButton minWidth="-Infinity" fx:id="duplicateGroupButton" onAction="#onDuplicateGroup" styleClass="btn, icon-btn" text="">
+                <MFXButton fx:id="duplicateGroupButton" minWidth="-Infinity" onAction="#onDuplicateGroup"
+                           styleClass="btn, icon-btn" text="">
                     <graphic>
                         <FontIcon iconLiteral="mdi2c-content-copy"/>
                     </graphic>
@@ -78,7 +84,8 @@
                         <Tooltip text="Vytvořit kopii programu"/>
                     </tooltip>
                 </MFXButton>
-                <MFXButton minWidth="-Infinity" fx:id="moveGroupUpButton" onAction="#onMoveGroupUp" styleClass="btn, icon-btn" text="">
+                <MFXButton fx:id="moveGroupUpButton" minWidth="-Infinity" onAction="#onMoveGroupUp"
+                           styleClass="btn, icon-btn" text="">
                     <graphic>
                         <FontIcon iconLiteral="mdi2a-arrow-up"/>
                     </graphic>
@@ -86,7 +93,8 @@
                         <Tooltip text="Posunout program výš"/>
                     </tooltip>
                 </MFXButton>
-                <MFXButton minWidth="-Infinity" fx:id="moveGroupDownButton" onAction="#onMoveGroupDown" styleClass="btn, icon-btn" text="">
+                <MFXButton fx:id="moveGroupDownButton" minWidth="-Infinity" onAction="#onMoveGroupDown"
+                           styleClass="btn, icon-btn" text="">
                     <graphic>
                         <FontIcon iconLiteral="mdi2a-arrow-down"/>
                     </graphic>
@@ -94,7 +102,7 @@
                         <Tooltip text="Posunout program níž"/>
                     </tooltip>
                 </MFXButton>
-                <MFXButton minWidth="-Infinity" fx:id="deleteGroupButton" onAction="#onDeleteGroup"
+                <MFXButton fx:id="deleteGroupButton" minWidth="-Infinity" onAction="#onDeleteGroup"
                            styleClass="btn, icon-btn, icon-btn-danger" text="">
                     <graphic>
                         <FontIcon iconLiteral="mdi2d-delete-outline"/>
@@ -121,6 +129,10 @@
                             <MenuItem fx:id="duplicateGroupMenuItem" onAction="#onDuplicateGroup"
                                       text="Vytvořit kopii"/>
                             <SeparatorMenuItem/>
+                            <MenuItem fx:id="groupInfoMenuItem" onAction="#onShowGroupInfo"
+                                      text="Informace o názvu programu…"/>
+                            <Menu fx:id="groupCategoryMenu" text="Kategorie programu"/>
+                            <SeparatorMenuItem/>
                             <MenuItem fx:id="groupToCatalogMenuItem" onAction="#onAddGroupToCatalog"
                                       text="Převzít celý program do katalogu…"/>
                             <SeparatorMenuItem/>
@@ -138,15 +150,17 @@
                     <Label fx:id="groupTitleLabel" styleClass="card-title" text="Program"/>
                     <Label fx:id="groupSubtitleLabel" styleClass="card-subtitle" text="0 podprogramů"/>
                 </VBox>
-                <MFXButton minWidth="-Infinity" fx:id="addItemButton" onAction="#onAddItem" styleClass="btn" text="Přidat">
+                <MFXButton fx:id="addItemButton" minWidth="-Infinity" onAction="#onAddItem" styleClass="btn, icon-btn"
+                           text="">
                     <graphic>
                         <FontIcon iconLiteral="mdi2p-plus"/>
                     </graphic>
                     <tooltip>
-                        <Tooltip text="Nový podprogram (podle vybraného)"/>
+                        <Tooltip text="Nový podprogram podle vybraného (Insert)"/>
                     </tooltip>
                 </MFXButton>
-                <MFXButton minWidth="-Infinity" fx:id="editItemButton" onAction="#onEditItem" styleClass="btn" text="Upravit">
+                <MFXButton fx:id="editItemButton" minWidth="-Infinity" onAction="#onEditItem"
+                           styleClass="btn, icon-btn" text="">
                     <graphic>
                         <FontIcon iconLiteral="mdi2p-pencil-outline"/>
                     </graphic>
@@ -154,7 +168,8 @@
                         <Tooltip text="Upravit podprogram (Enter nebo dvojklik)"/>
                     </tooltip>
                 </MFXButton>
-                <MFXButton minWidth="-Infinity" fx:id="moveItemUpButton" onAction="#onMoveItemsUp" styleClass="btn, icon-btn" text="">
+                <MFXButton fx:id="moveItemUpButton" minWidth="-Infinity" onAction="#onMoveItemsUp"
+                           styleClass="btn, icon-btn" text="">
                     <graphic>
                         <FontIcon iconLiteral="mdi2a-arrow-up"/>
                     </graphic>
@@ -162,7 +177,8 @@
                         <Tooltip text="Posunout výš"/>
                     </tooltip>
                 </MFXButton>
-                <MFXButton minWidth="-Infinity" fx:id="moveItemDownButton" onAction="#onMoveItemsDown" styleClass="btn, icon-btn" text="">
+                <MFXButton fx:id="moveItemDownButton" minWidth="-Infinity" onAction="#onMoveItemsDown"
+                           styleClass="btn, icon-btn" text="">
                     <graphic>
                         <FontIcon iconLiteral="mdi2a-arrow-down"/>
                     </graphic>
@@ -170,7 +186,7 @@
                         <Tooltip text="Posunout níž"/>
                     </tooltip>
                 </MFXButton>
-                <MFXButton minWidth="-Infinity" fx:id="deleteItemButton" onAction="#onDeleteItems"
+                <MFXButton fx:id="deleteItemButton" minWidth="-Infinity" onAction="#onDeleteItems"
                            styleClass="btn, icon-btn, icon-btn-danger" text="">
                     <graphic>
                         <FontIcon iconLiteral="mdi2d-delete-outline"/>
@@ -179,8 +195,27 @@
                         <Tooltip text="Smazat vybrané podprogramy (Delete)"/>
                     </tooltip>
                 </MFXButton>
-                <MFXButton minWidth="-Infinity" fx:id="addToCatalogButton" onAction="#onAddToCatalog" styleClass="btn, btn-outline"
-                           text="Do katalogu">
+                <MFXButton fx:id="infoButton" minWidth="-Infinity" onAction="#onShowInfo" styleClass="btn" text="Info">
+                    <graphic>
+                        <FontIcon iconLiteral="mdi2i-information-outline"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="Dohledat stručné informace o názvu programu"/>
+                    </tooltip>
+                    <HBox.margin>
+                        <Insets left="6.0"/>
+                    </HBox.margin>
+                </MFXButton>
+                <MenuButton fx:id="categoryMenuButton" minWidth="-Infinity" styleClass="btn-menu" text="">
+                    <graphic>
+                        <FontIcon iconLiteral="mdi2t-tag-outline"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="Přiřadit kategorii programu"/>
+                    </tooltip>
+                </MenuButton>
+                <MFXButton fx:id="addToCatalogButton" minWidth="-Infinity" onAction="#onAddToCatalog"
+                           styleClass="btn, btn-outline" text="Do katalogu">
                     <graphic>
                         <FontIcon iconLiteral="mdi2b-bookmark-plus-outline"/>
                     </graphic>
@@ -220,6 +255,17 @@
                     </ContextMenu>
                 </contextMenu>
             </TableView>
+
+            <!-- stored information about the name of the program -->
+            <VBox fx:id="infoBox" styleClass="info-box">
+                <HBox alignment="CENTER_LEFT" spacing="10.0">
+                    <Label fx:id="infoTitleLabel" styleClass="info-title" text="Název"/>
+                    <Label fx:id="infoCategoryLabel" styleClass="info-category" text="Kategorie"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Hyperlink fx:id="infoSourceLink" onAction="#onOpenInfoSource" text="Zdroj"/>
+                </HBox>
+                <Label fx:id="infoTextLabel" styleClass="info-text" text="Dohledané informace" wrapText="true"/>
+            </VBox>
         </VBox>
     </SplitPane>
 </VBox>

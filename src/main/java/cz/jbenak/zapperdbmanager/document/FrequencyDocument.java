@@ -13,7 +13,9 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * One opened (or newly created) file together with its editing state.
@@ -25,10 +27,32 @@ public abstract sealed class FrequencyDocument permits EtdflDocument, CaflDocume
     private final BooleanProperty dirty = new SimpleBooleanProperty(this, "dirty");
     private final IntegerProperty revision = new SimpleIntegerProperty(this, "revision");
     private final List<String> warnings = new ArrayList<>();
+    /** Categories and information of the named rows, keyed by the row object itself (not by its value). */
+    private final Map<Object, Annotation> annotations = new IdentityHashMap<>();
     private Charset charset = StandardCharsets.UTF_8;
     private boolean byteOrderMark;
 
+    /**
+     * Receives the rows which carry a name: group headers, pathogens and programs.
+     */
+    @FunctionalInterface
+    public interface NamedElementVisitor {
+
+        /**
+         * @param element    the {@code Group}, {@code Pathogen} or {@code Program}
+         * @param name       its name
+         * @param lineNumber line of the row in the file as it would be written now, counted from 1
+         * @param group      true for a group header or a program, false for a pathogen inside of a group
+         */
+        void visit(Object element, String name, int lineNumber, boolean group);
+    }
+
     public abstract FileFormat getFormat();
+
+    /**
+     * Walks through all named rows in the order of the file.
+     */
+    public abstract void forEachNamedElement(NamedElementVisitor visitor);
 
     /** @return number of groups (ETDFL) or programs (CAFL). */
     public abstract int getGroupCount();
@@ -45,6 +69,43 @@ public abstract sealed class FrequencyDocument permits EtdflDocument, CaflDocume
     public void touch() {
         dirty.set(true);
         revision.set(revision.get() + 1);
+    }
+
+    /**
+     * Notifies listeners that the content shown to the user changed without modifying the file
+     * (categories and information live outside of the file).
+     */
+    public void fireAnnotationsChanged() {
+        revision.set(revision.get() + 1);
+    }
+
+    /**
+     * @return annotation of the given row or {@code null} when it has none.
+     */
+    public Annotation getAnnotation(Object element) {
+        return annotations.get(element);
+    }
+
+    /**
+     * @return annotation of the given row, created when missing.
+     */
+    public Annotation annotate(Object element) {
+        return annotations.computeIfAbsent(element, key -> new Annotation());
+    }
+
+    public void setAnnotation(Object element, Annotation annotation) {
+        if (annotation == null) {
+            annotations.remove(element);
+        } else {
+            annotations.put(element, annotation);
+        }
+    }
+
+    /**
+     * @return all annotations keyed by the row object; rows removed from the document may still be present.
+     */
+    public Map<Object, Annotation> getAnnotations() {
+        return annotations;
     }
 
     /**
@@ -65,10 +126,6 @@ public abstract sealed class FrequencyDocument permits EtdflDocument, CaflDocume
         if (file != null && file.getFileName() != null) {
             name.set(file.getFileName().toString());
         }
-    }
-
-    public ObjectProperty<Path> pathProperty() {
-        return path;
     }
 
     public String getName() {
